@@ -138,10 +138,13 @@ def public_html(browser=False):
         if browser else "サンプル以外の個人情報を入力しないでください。セッションは1時間操作がないと終了します。"
     )
     # Keep the IDs used by the original page script, with fixture ingestion disabled.
-    html = before + f'''<section><h2>公開サンプル</h2>
-<p>受領超過の請求書または明細金額の不一致を開き、照合から承認まで試せます。
-{session_help}</p>
-<p>「DEMO-INV-002」を開いて超過を確認し、追加受領を試してください。</p>
+    html = before + f'''<section><h2>2件の請求書を照合する</h2>
+<ol>
+<li><strong>明細金額を訂正する · F202500003</strong><br>明細額9,600を原本PDFと照らし合わせ、正しい値に直して「照合し直す」を押します。</li>
+<li><strong>分割請求を確認する · DEMO-INV-002</strong><br>受領済み60個のうち40個は請求済みです。今回の30個を承認できない理由を確認し、追加受領を登録します。</li>
+</ol>
+<p>3件目の DEMO-INV-001 は、上記の40個を登録した請求書です。承認時の記録を参照できます。</p>
+<p class="muted">{session_help}</p>
 <div hidden><select id="answer"></select><select id="po"></select>
 <input id="comma" type="checkbox"><button id="ingest" disabled>取り込む</button></div></section>''' + after
     html = html.replace('<div id="reconciliation" class="scroll" hidden></div>', '<div id="reconciliation" class="scroll" hidden></div><button id="sample-receipt" type="button" hidden>サンプル受領を10個追加</button>')
