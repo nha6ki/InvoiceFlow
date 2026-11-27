@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: invoiceflow-review
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile.review
+    healthCheckPath: /healthz
