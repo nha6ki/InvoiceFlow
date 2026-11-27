@@ -1,6 +1,6 @@
 # InvoiceFlow
 
-A local invoice review workflow: extract fields from PDF page images with an Ollama vision model, compare them with a purchase-order fixture, approve corrections in a browser, and send approved records to Google Sheets through n8n.
+A local invoice review workflow: extract fields from PDF page images with an Ollama vision model, check them against purchase orders and receipts, review discrepancies beside the PDF, and send approved records to Google Sheets through n8n.
 
 The model reads rendered page images. Embedded Factur-X XML is read separately by the evaluator after inference to check selected fields. Human approval is required before a record enters the review ledger; Google Sheets delivery is a separate explicit action.
 
@@ -9,7 +9,7 @@ The model reads rendered page images. Embedded Factur-X XML is read separately b
 1. Download the pinned public example PDFs with `workflow.py fetch`.
 2. Run `vision_eval.py` to save the model response and an evaluation report.
 3. Open the local review UI and import a completed model response with a PO fixture.
-4. Compare the source PDF, extracted fields, and PO; correct values and approve.
+4. Compare the source PDF, extracted fields, and PO. For a three-way PO, the review also checks receipts and prior approvals. Correct values and approve.
 5. Send the approved record to n8n and inspect the delivery result.
 
 The SQLite ledger retains the original extraction, normalization changes, PO snapshot, and approval events. Delivery history records confirmed responses and uncertain outcomes so a failed request can be investigated before retrying.
@@ -50,7 +50,7 @@ The UI can review and approve without n8n. Configure [Google Sheets delivery](do
 | File | Purpose |
 |---|---|
 | `vision_eval.py`, `vision_backend.py` | Render PDF pages, call local vision inference, save responses, compare selected reference fields |
-| `review_flow.py` | Normalize, validate, approve, and maintain the SQLite review ledger |
+| `review_flow.py`, `three_way.py` | Validate invoices, reconcile receipts and prior approvals, and maintain the SQLite review ledger |
 | `review_ui.py`, `review_ui.html` | Local review and correction interface |
 | `review_sheets_ui.py`, `sheets_panel.html` | Explicit send action and persistent delivery history |
 | `send_to_sheets.py` | Validate approval records and POST ledger entries to n8n |
@@ -59,11 +59,16 @@ The UI can review and approve without n8n. Configure [Google Sheets delivery](do
 
 `workflow.py process` is an earlier baseline that writes a separate register. Use the review UI / `review_flow.py` path for human approval and Sheets delivery.
 
-## Demonstrated scope
+## Review demos
 
-Two related official example invoices, UC1 (`F202500003`) and UC2 (`F202500004`), were manually taken through review and Google Sheets delivery. They share a layout, supplier, and PO conditions; this is an integration demonstration, not a broad extraction benchmark. UC2's reported evaluation had no differences in the compared fields.
+- [Partial receipts and invoices (Japanese)](docs/THREE_WAY.ja.md). A PO orders 100 units, 60 have been received, and 40 have already been approved. A new claim for 30 units is held because 20 remain available. Adding a 10-unit receipt lets the same invoice be reviewed again. The approval history retains the quantities and the receipt and invoice IDs used in the decision.
+- [Tax-inclusive amount entered as a net line amount](docs/VALIDATION.md#amount-review-demo). With 200 units at 40 each, the review flags an entered amount of 9,600 against a calculated 8,000. The operator checks the source PDF, corrects the field, and records the reason for approval.
 
-PO fixtures are synthetic demonstration records, not actual buyer orders. The matcher covers exact names, quantities, net prices, line amounts, and the configured expected gross total. It does not track remaining PO quantities, aggregate invoices against an order, recompute tax, or support partial deliveries, discounts, price-base quantities, or unit conversion.
+Three-way matching is enabled explicitly on a PO. It checks cumulative approved quantities against both ordered and received quantities inside the approval transaction. PO and receipt fixtures are synthetic. The matcher requires unambiguous item names and does not handle subtotal rows, tax recalculation, returns, discounts, or unit conversion. An arithmetic check can flag an inconsistent amount but cannot establish that an invoice with internally consistent values is correct.
+
+## Extraction and delivery evidence
+
+Two related official examples, UC1 and UC2, were manually taken through review and Google Sheets delivery. A separate image-only comparison on three examples tested a prompt that distinguishes printed net (HT) and tax-inclusive (TTC) amounts. After applying the same decimal normalization to both outputs, UC11 had two fewer line-amount differences. The two other documents already had no line-amount differences, so they showed no regression on that field. Invoice identifiers and item names still differed on some examples. See [the validation record](docs/VALIDATION.md) for the comparison and its limits.
 
 SQLite enforces a supplier/invoice-number uniqueness rule. Sheets uses a stable `record_key` to update or append sequentially. Sheets matching is not an atomic uniqueness guarantee; do not run parallel deliveries from the UI and CLI. A timeout may occur after a successful remote write.
 

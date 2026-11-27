@@ -1,0 +1,9 @@
+{
+  "invoice_number": "DEMO-INV-001",
+  "issue_date": "2025-07-01",
+  "supplier": "Demo Supplier",
+  "currency": "EUR",
+  "po_number": "DEMO-100",
+  "gross_total": "400.00",
+  "lines": [{"line_id":"1","item":"WIDGET-A","quantity":"40","unit_price":"10.00","line_total":"400.00"}]
+}

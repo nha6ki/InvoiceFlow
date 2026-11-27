@@ -23,6 +23,12 @@ def detail(conn,id):
     result["events"]=[]
     for r in conn.execute("SELECT * FROM events WHERE review_id=? ORDER BY id",(id,)):
         event=dict(r);event["payload"]=json.loads(event["payload"]);result["events"].append(event)
+    if not registered and flow.three_way.enabled(result["po"]):
+        result.update(flow.assess(conn,result["current"],result["po"]))
+    elif registered:
+        result["reconciliation"]=next(
+            (event["payload"].get("reconciliation",[]) for event in reversed(result["events"])
+             if event["action"]=="approve"), [])
     name=Path(row["source"]).name
     for ending in (".stream.jsonl",".normalized.json",".json"):
         if name.endswith(ending):
@@ -71,6 +77,7 @@ class Handler(BaseHTTPRequestHandler):
                     pos=sorted(str(p.relative_to(ROOT)) for p in (ROOT/"fixtures").glob("po*.json"))
                     return self.reply({"answers":answers,"pos":pos})
                 if path.startswith("/api/review/"):
+                    conn.execute("BEGIN")
                     return self.reply(detail(conn,int(path.rsplit("/",1)[-1])))
                 if path.startswith("/pdf/"):
                     d=detail(conn,int(path.rsplit("/",1)[-1]))
@@ -93,9 +100,11 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError("Choose a saved model stream and a PO fixture")
                     return self.reply(flow.ingest(conn,answer,json.loads(po.read_text()),bool(body.get("comma"))))
                 id=int(body["id"]);obj=body["invoice"];shape(obj)
-                d=detail(conn,id)
                 if path=="/api/validate":
-                    return self.reply({"issues":flow.validate(obj,d["po"])})
+                    conn.execute("BEGIN")
+                    row=conn.execute("SELECT po FROM reviews WHERE id=?",(id,)).fetchone()
+                    if not row: raise ValueError("Review not found")
+                    return self.reply(flow.assess(conn,obj,json.loads(row["po"])))
                 if path=="/api/approve":
                     result=flow.approve(conn,id,body["actor"],body["note"],obj)
                     return self.reply(result)

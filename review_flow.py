@@ -10,6 +10,8 @@ from pathlib import Path
 import re
 import sqlite3
 
+import three_way
+
 FIELDS=("invoice_number","issue_date","supplier","currency","po_number","gross_total")
 NUMBERS=("quantity","unit_price","line_total")
 def dump(value):
@@ -32,6 +34,7 @@ def connect(path):
       supplier TEXT NOT NULL, invoice_number TEXT NOT NULL, invoice TEXT NOT NULL,
       created TEXT NOT NULL, UNIQUE(supplier,invoice_number));
     """)
+    conn.executescript(three_way.SCHEMA)
     return conn
 
 def read_answer(path):
@@ -73,6 +76,7 @@ def num(value):
 
 def validate(obj,po):
     issues=[]
+    match_receipts = three_way.enabled(po)
     for key in FIELDS:
         if key not in obj or not isinstance(obj[key],str) or not obj[key].strip():
             issues.append({"field":key,"reason":"missing_or_invalid"})
@@ -97,10 +101,22 @@ def validate(obj,po):
         for key in NUMBERS:
             try: values[key]=num(line.get(key))
             except ValueError: issues.append({"field":f"line[{i}].{key}","reason":"invalid_decimal","actual":line.get(key)})
-        if len(values)==3 and abs(values["quantity"]*values["unit_price"]-values["line_total"])>Decimal(".01"):
-            issues.append({"field":f"line[{i}]","reason":"arithmetic_mismatch"})
+        if match_receipts and "quantity" in values and values["quantity"] <= 0:
+            issues.append({"field":f"line[{i}].quantity","reason":"nonpositive_quantity"})
+        if len(values)==3:
+            calculated = values["quantity"] * values["unit_price"]
+            actual = values["line_total"]
+            if abs(calculated - actual) > Decimal(".01"):
+                issues.append({
+                    "field": f"line[{i}].line_total", "reason": "arithmetic_mismatch",
+                    "quantity": format(values["quantity"], "f"),
+                    "unit_price": format(values["unit_price"], "f"),
+                    "expected": format(calculated, "f"),
+                    "actual": format(actual, "f"),
+                    "difference": format(actual - calculated, "f"),
+                })
     try:
-        if num(obj.get("gross_total")) != num(po.get("gross_total")):
+        if not match_receipts and num(obj.get("gross_total")) != num(po.get("gross_total")):
             issues.append({"field":"gross_total","reason":"po_mismatch","expected":po["gross_total"],"actual":obj.get("gross_total")})
     except ValueError:
         pass
@@ -111,15 +127,17 @@ def validate(obj,po):
     names=[l.get("item") for l in lines if isinstance(l,dict)]
     order_names=[l.get("item") for l in expected]
     # Initial scope: exact unique item names; no fuzzy auto-match.
+    if any(not isinstance(name,str) for name in names):
+        return issues
     if len(names)!=len(set(names)) or len(order_names)!=len(set(order_names)):
         issues.append({"field":"lines","reason":"ambiguous_item_names"})
         return issues
-    if set(names)!=set(order_names):
+    if (set(names) - set(order_names)) or (not match_receipts and set(names)!=set(order_names)):
         issues.append({"field":"lines","reason":"item_set_mismatch"})
     lookup={l["item"]:l for l in expected}
     for i,line in enumerate(lines,1):
         if not isinstance(line,dict) or line.get("item") not in lookup: continue
-        for key in NUMBERS:
+        for key in (("unit_price",) if match_receipts else NUMBERS):
             try:
                 target=num(lookup[line["item"]].get(key)); actual=num(line.get(key))
                 if target!=actual: issues.append({"field":f"line[{i}].{key}","reason":"po_mismatch","expected":str(target),"actual":str(actual)})
@@ -128,13 +146,32 @@ def validate(obj,po):
     return issues
 
 def check_po(po):
+    if "matching" in po and not three_way.enabled(po):
+        raise ValueError("Unknown PO matching mode")
     for key in ("supplier","currency","po_number"):
         if not isinstance(po.get(key),str) or not po[key].strip(): raise ValueError("Invalid PO "+key)
     if not isinstance(po.get("lines"),list) or not po["lines"]: raise ValueError("PO needs lines")
-    num(po.get("gross_total"))
+    if not three_way.enabled(po):
+        num(po.get("gross_total"))
+    names = set()
     for line in po["lines"]:
         if not isinstance(line.get("item"),str): raise ValueError("PO needs item")
         for key in NUMBERS: num(line.get(key))
+        if three_way.enabled(po) and (not line["item"].strip() or line["item"] in names or num(line["quantity"]) <= 0):
+            raise ValueError("Three-way PO requires unique items and positive quantities")
+        names.add(line["item"])
+
+def assess(conn,obj,po):
+    issues = validate(obj,po)
+    if not three_way.enabled(po):
+        key = three_way.order_key(po)
+        if conn.execute("SELECT 1 FROM receipt_orders WHERE order_key=?", (key,)).fetchone():
+            issues.append({"field":"po_number","reason":"three_way_required"})
+    if issues or not three_way.enabled(po):
+        return {"issues": issues, "reconciliation": []}
+    issues, evidence = three_way.inspect(conn,obj,po,num)
+    return {"issues": issues, "reconciliation": evidence}
+
 
 def ingest(conn,path,po,comma):
     check_po(po)
@@ -144,8 +181,9 @@ def ingest(conn,path,po,comma):
         conn.execute("BEGIN IMMEDIATE")
         prior=conn.execute("SELECT id,status FROM reviews WHERE source_hash=?",(digest,)).fetchone()
         if prior: return {"id":prior["id"],"status":prior["status"],"reused":True}
+        three_way.bind_order(conn,po)
         obj,changes=normalize(raw,comma)
-        issues=validate(obj,po)
+        issues=assess(conn,obj,po)["issues"]
         status="needs_review" if issues else "ready_for_approval"
         cur=conn.execute("INSERT INTO reviews(source_hash,source,raw,normalized,normalization,po,issues,status,created) VALUES(?,?,?,?,?,?,?,?,?)",
             (digest,str(path),dump(raw),dump(obj),dump(changes),dump(po),dump(issues),status,now()))
@@ -161,16 +199,20 @@ def approve(conn,id,actor,note,corrected=None):
         if row is None: raise ValueError("Review does not exist")
         if row["status"]=="registered": return {"id":id,"status":"registered","reused":True}
         obj=corrected if corrected is not None else json.loads(row["normalized"])
-        issues=validate(obj,json.loads(row["po"]))
-        if issues: return {"id":id,"status":"needs_review","issues":issues}
+        po = json.loads(row["po"])
+        assessment = assess(conn,obj,po)
+        if any(issue["reason"] != "quantity_exceeds_available" for issue in assessment["issues"]):
+            return {"id":id,"status":"needs_review",**assessment}
         existing=conn.execute("SELECT review_id FROM ledger WHERE supplier=? AND invoice_number=?",
             (obj["supplier"],obj["invoice_number"])).fetchone()
         if existing: return {"id":id,"status":"duplicate_invoice","existing_review":existing["review_id"]}
+        if assessment["issues"]:
+            return {"id":id,"status":"needs_review",**assessment}
         conn.execute("INSERT INTO ledger(review_id,supplier,invoice_number,invoice,created) VALUES(?,?,?,?,?)",
             (id,obj["supplier"],obj["invoice_number"],dump(obj),now()))
         conn.execute("UPDATE reviews SET status='registered' WHERE id=?",(id,))
         conn.execute("INSERT INTO events(review_id,actor,note,action,payload,created) VALUES(?,?,?,?,?,?)",
-            (id,actor,note,"approve",dump({"before":json.loads(row["normalized"]),"after":obj}),now()))
+            (id,actor,note,"approve",dump({"before":json.loads(row["normalized"]),"after":obj,"reconciliation":assessment["reconciliation"]}),now()))
     return {"id":id,"status":"registered"}
 
 def main():
@@ -179,6 +221,9 @@ def main():
     sub=p.add_subparsers(dest="command",required=True)
     i=sub.add_parser("ingest"); i.add_argument("answer",type=Path); i.add_argument("--po",type=Path,required=True)
     i.add_argument("--decimal-comma",action="store_true")
+    rec=sub.add_parser("receive")
+    rec.add_argument("receipt",type=Path)
+    rec.add_argument("--po",type=Path,required=True)
     sub.add_parser("list"); sub.add_parser("ledger")
     sh=sub.add_parser("show"); sh.add_argument("id",type=int)
     ap=sub.add_parser("approve"); ap.add_argument("id",type=int); ap.add_argument("--actor",required=True); ap.add_argument("--note",required=True)
@@ -186,6 +231,10 @@ def main():
     a=p.parse_args()
     with _resource_closing(connect(a.db)) as conn, conn:
         if a.command=="ingest": result=ingest(conn,a.answer,json.loads(a.po.read_text()),a.decimal_comma)
+        elif a.command=="receive":
+            po=json.loads(a.po.read_text())
+            check_po(po)
+            result=three_way.add_receipt(conn,po,json.loads(a.receipt.read_text()),num,now)
         elif a.command=="approve": result=approve(conn,a.id,a.actor,a.note,json.loads(a.corrected.read_text()) if a.corrected else None)
         elif a.command=="show":
             row=conn.execute("SELECT * FROM reviews WHERE id=?",(a.id,)).fetchone()

@@ -51,3 +51,24 @@ class ReviewTests(unittest.TestCase):
         r=self.feed(self.obj)
         self.assertIn("gross_total",[i["field"] for i in r["issues"]])
         self.assertEqual(f.approve(self.conn,r["id"],"tester","Check")["status"],"needs_review")
+
+    def test_tax_inclusive_line_amount_requires_review_even_with_correct_item(self):
+        path = Path(__file__).parent / "fixtures/amount-review/UC1_F202500003_00-INV_20250701_EN16931_FX.json"
+        r = f.ingest(self.conn, path, self.po, False)
+        blocked = f.approve(self.conn, r["id"], "tester", "Check")
+        self.assertEqual(blocked["status"], "needs_review")
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM ledger").fetchone()[0], 0)
+        issue = next(i for i in blocked["issues"] if i["reason"] == "arithmetic_mismatch")
+        self.assertEqual(issue["field"], "line[1].line_total")
+        self.assertEqual((issue["expected"], issue["actual"], issue["difference"]),
+                         ("8000", "9600.00", "1600.00"))
+
+        fixed = json.loads(path.read_text())
+        fixed["lines"][0]["line_total"] = "8000.00"
+        self.assertFalse(f.assess(self.conn, fixed, self.po)["issues"])
+        approved = f.approve(self.conn, r["id"], "tester", "Checked PDF net amount", fixed)
+        self.assertEqual(approved["status"], "registered")
+        event = self.conn.execute("SELECT payload FROM events WHERE action='approve'").fetchone()
+        audit = json.loads(event[0])
+        self.assertEqual(audit["before"]["lines"][0]["line_total"], "9600.00")
+        self.assertEqual(audit["after"]["lines"][0]["line_total"], "8000.00")

@@ -1,0 +1,12 @@
+{
+  "invoice_number": "F202500003",
+  "issue_date": "2025-07-01",
+  "supplier": "LE VENDEUR",
+  "currency": "EUR",
+  "po_number": "PO202525478",
+  "gross_total": "12000.00",
+  "lines": [
+    {"line_id": "1", "item": "SERVICE_FOURNI1", "quantity": "200", "unit_price": "40", "line_total": "9600.00"},
+    {"line_id": "2", "item": "SERVICE_FOURNI2", "quantity": "5", "unit_price": "400", "line_total": "2000.00"}
+  ]
+}

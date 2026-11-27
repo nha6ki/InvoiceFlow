@@ -30,3 +30,37 @@ Fresh-environment installation, the entire local test suite, and live Google OAu
 ## Publication-copy test run
 
 After fetching the public PDFs and correcting SQLite/HTTP resource cleanup, the operator ran the full default suite on Python 3.14: 28 tests discovered, 27 successful, and 1 optional browser test skipped. The supplied log showed no ResourceWarning. The added CI configuration enables that browser test; GitHub-hosted results are recorded separately in Actions.
+
+
+## Three-way matching
+
+The repository demo uses synthetic orders, receipts, and invoice JSON. The first invoice consumes 40 of the 60 units received against an order for 100. A second invoice for 30 is held with a 10-unit excess. Adding a second receipt for 10 allows the same invoice to be reconsidered and approved. Automated tests exercise this sequence, receipt replay, duplicate invoices, and competing approvals. The demo ends at the local ledger and does not send to Google Sheets.
+
+## Amount review demo
+
+This demo injects a tax-inclusive line amount into a JSON fixture based on the UC1 PDF. The fixture is a deliberately incorrect input, not a model result. Use a separate SQLite database.
+
+```bash
+demo_dir="$(mktemp -d)"
+demo_db="$demo_dir/review.sqlite"
+python3 review_flow.py --db "$demo_db" ingest \
+  fixtures/amount-review/UC1_F202500003_00-INV_20250701_EN16931_FX.json \
+  --po fixtures/po-uc1.json
+python3 review_ui.py --db "$demo_db" --port 8767
+```
+
+Open http://localhost:8767 and select F202500003. The first line shows 200 × 40 = 8,000, an input of 9,600, and a difference of 1,600. Compare with the PDF, correct the line to 8000.00, recheck, and approve with a reason. A regression test verifies that the incorrect input cannot enter the ledger and that approval history retains the before and after values.
+
+The arithmetic check applies to rows with quantity and unit price. It does not validate subtotal rows such as the UC11 row discussed below.
+
+## Net amount prompt experiment
+
+Each pair used Qwen 3.5 9B Q8, 200 DPI page images, and the same decimal-comma normalization for scoring. The experimental invocation added `--explicit-net-line-total` to `vision_eval.py`. The Factur-X reference was read after inference, and each configuration ran once per PDF.
+
+| Document | Role | Line amount differences (baseline → explicit net) | All scored differences (baseline → explicit net) |
+|---|---|---:|---:|
+| UC11 | Prompt development | 2 → 0 | 4 → 2 |
+| UC4 | Check outside prompt development | 0 → 0 | 0 → 0 |
+| UC13 AUTOF202600035 | Check outside prompt development | 0 → 0 | 9 → 9 |
+
+In UC11, a value of 95.95 including tax was replaced by the correct 90.95 excluding tax. The other two cases establish only that the measured line-amount results did not regress on those examples. UC13 retained one invoice-number and eight item-name differences. A separate description-splitting prompt experiment left seven item-name differences unchanged across UC3, UC10, and UC11. None of these small comparisons estimates performance on unseen suppliers or production invoices.

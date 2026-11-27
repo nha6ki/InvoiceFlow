@@ -1,0 +1,7 @@
+{
+  "matching": "three_way",
+  "po_number": "DEMO-100",
+  "supplier": "Demo Supplier",
+  "currency": "EUR",
+  "lines": [{"item":"WIDGET-A","quantity":"100","unit_price":"10.00","line_total":"1000.00"}]
+}
