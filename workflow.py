@@ -105,7 +105,7 @@ def parse_text(text):
     return result
 
 
-def reference_invoice(pdf):
+def reference_invoice(pdf, *, include_structure=False):
     """Read embedded CII only for benchmark/reference data."""
     from pypdf import PdfReader
     attachments = PdfReader(pdf).attachments.get("factur-x.xml", [])
@@ -122,7 +122,7 @@ def reference_invoice(pdf):
     agreement = trade.find("./{*}ApplicableHeaderTradeAgreement")
     settlement = trade.find("./{*}ApplicableHeaderTradeSettlement")
     issued = field(header, "IssueDateTime/DateTimeString")
-    return {
+    result = {
         "invoice_number": field(header, "ID"),
         "type_code": field(header, "TypeCode"),
         "issue_date": datetime.strptime(issued, "%Y%m%d").date().isoformat(),
@@ -138,6 +138,16 @@ def reference_invoice(pdf):
             "line_total": field(line, "SpecifiedLineTradeSettlement/SpecifiedTradeSettlementLineMonetarySummation/LineTotalAmount"),
         } for line in trade.findall("./{*}IncludedSupplyChainTradeLineItem")],
     }
+
+    if include_structure:
+        nodes = trade.findall("./{*}IncludedSupplyChainTradeLineItem")
+        for line, node in zip(result["lines"], nodes):
+            line.update(
+                description=field(node, "SpecifiedTradeProduct/Description"),
+                line_type=field(node, "AssociatedDocumentLineDocument/LineStatusReasonCode"),
+                parent_line_id=field(node, "AssociatedDocumentLineDocument/ParentLineID"),
+            )
+    return result
 
 
 def compare(reference, predicted, keys):

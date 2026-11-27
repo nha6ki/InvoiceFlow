@@ -79,3 +79,7 @@ This is a local portfolio demo, not a multi-user accounting service. The UI bind
 `sources.json` records paths, SHA-256 hashes, and the pinned commit of the [FNFE-MPE France_RFE repository](https://github.com/fnfempe/France_RFE). PDFs are downloaded separately and are not included here. Consult the upstream terms for use or redistribution of their files. No rights to third-party PDFs or model weights are granted by this repository.
 
 Runtime databases, extracted answers, credentials, and n8n instance data are excluded from the publication export. Each operator configures their own Google credentials and spreadsheet.
+
+## PDF and image input
+
+Use `extract_invoice.py --input path/to/invoice.pdf` with local Ollama to process PDF, PNG or JPEG invoices. Saved results retain a source copy for Invoice Review. See [PDF and image input instructions](docs/DOCUMENT_INPUTS.ja.md) for setup, format comparisons and validation limits.

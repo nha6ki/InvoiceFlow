@@ -1,10 +1,11 @@
 """Evaluate local vision model using rendered invoice pages, never OCR or XML input."""
-import argparse,base64,hashlib,json,logging,tempfile,time
+import argparse,hashlib,json,logging,tempfile,time
 from pathlib import Path
 from urllib.request import Request,urlopen
 import review_flow
 import workflow
-from vision_backend import ollama_extract,run,evaluate
+from vision_backend import ollama_extract,evaluate
+from document_input import prepare_pages, encoded_pages
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -48,12 +49,9 @@ def main():
             raise ValueError("Expected PDF basename")
         row["sha256"]=hashlib.sha256(pdf.read_bytes()).hexdigest()
         with tempfile.TemporaryDirectory() as directory:
-            run(["pdftoppm","-r",str(a.dpi),"-png",str(pdf.resolve()),str(Path(directory)/"page")])
-            pages=sorted(Path(directory).glob("page-*.png"),key=lambda f:int(f.stem.split("-")[-1]))
-            if not pages:
-                raise ValueError("No rendered pages")
-            images=[base64.b64encode(f.read_bytes()).decode() for f in pages]
-            logging.info("VISION INPUT pages=%d PNG_bytes=%d",len(pages),sum(f.stat().st_size for f in pages))
+            pages = prepare_pages(pdf, directory, dpi=a.dpi, max_edge=None, max_pages=None)
+            images = encoded_pages(pages)
+            logging.info("VISION INPUT pages=%d PNG_bytes=%d", len(pages), sum(map(len, pages)))
             result=ollama_extract("",a.model,a.endpoint,think=False,images=images,
                     raw_path=a.output/(pdf.stem+".stream.jsonl"),
                     separate_description=a.separate_description,
