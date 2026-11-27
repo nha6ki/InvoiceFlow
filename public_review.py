@@ -141,9 +141,10 @@ def public_html(browser=False):
     html = before + f'''<section><h2>公開サンプル</h2>
 <p>受領超過の請求書または明細金額の不一致を開き、照合から承認まで試せます。
 {session_help}</p>
-<button id="sample-receipt" type="button">サンプル受領を10個追加</button>
+<p>「DEMO-INV-002」を開いて超過を確認し、追加受領を試してください。</p>
 <div hidden><select id="answer"></select><select id="po"></select>
 <input id="comma" type="checkbox"><button id="ingest" disabled>取り込む</button></div></section>''' + after
+    html = html.replace('<div id="reconciliation" class="scroll" hidden></div>', '<div id="reconciliation" class="scroll" hidden></div><button id="sample-receipt" type="button" hidden>サンプル受領を10個追加</button>')
     script = '''$("sample-receipt").onclick=async()=>{
   try{
     const result=await api("/api/demo/receipt",{});
@@ -160,6 +161,7 @@ def public_html(browser=False):
 message("照合エンジンを読み込んでいます。初回は少し時間がかかります。");'''
     else:
         script += 'window.invoiceReviewPDF=id=>"/pdf/"+id;'
+    html = html.replace('reconciliation(current.reconciliation)}', 'reconciliation(current.reconciliation);$("sample-receipt").hidden=current.current.invoice_number!=="DEMO-INV-002" || current.status==="registered"}')
     return html.replace('/* REVIEW_BEFORE_LOAD */', script)
 
 
