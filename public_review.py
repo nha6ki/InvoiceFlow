@@ -43,7 +43,7 @@ def seed(path):
     with closing(flow.connect(path)) as conn:
         three_way.add_receipt(conn, PO, read(PARTIAL / "receipt-1.json"), flow.num, flow.now)
         first = flow.ingest(conn, PARTIAL / "invoice-1.json", PO, False)
-        result = flow.approve(conn, first["id"], "Demo", "Opening approval")
+        result = flow.approve(conn, first["id"], "Demo", "Opening approval", confirmed_gross_total="400.00")
         if result["status"] != "registered":
             raise RuntimeError("Could not seed the prior approval")
         flow.ingest(conn, PARTIAL / "invoice-2.json", PO, False)
@@ -127,31 +127,40 @@ class Sessions:
                     value.users -= 1
 
 
-def public_html():
+def public_html(browser=False):
     html = (ROOT / "review_ui.html").read_text(encoding="utf-8")
-    begin = html.index("<section><h2>保存済みの抽出結果")
-    end = html.index("</section>", begin) + len("</section>")
+    intake_start = "<!-- REVIEW_INTAKE_START -->"
+    intake_end = "<!-- REVIEW_INTAKE_END -->"
+    before, intake = html.split(intake_start)
+    _, after = intake.split(intake_end)
+    session_help = (
+        "処理はブラウザ内で行います。ページを再読み込みすると初期状態に戻ります。"
+        if browser else "サンプル以外の個人情報を入力しないでください。セッションは1時間操作がないと終了します。"
+    )
     # Keep the IDs used by the original page script, with fixture ingestion disabled.
-    html = html[:begin] + '''<section><h2>公開サンプル</h2>
+    html = before + f'''<section><h2>公開サンプル</h2>
 <p>受領超過の請求書または明細金額の不一致を開き、照合から承認まで試せます。
-サンプル以外の個人情報を入力しないでください。セッションは1時間操作がないと終了します。</p>
+{session_help}</p>
 <button id="sample-receipt" type="button">サンプル受領を10個追加</button>
 <div hidden><select id="answer"></select><select id="po"></select>
-<input id="comma" type="checkbox"><button id="ingest" disabled>取り込む</button></div></section>''' + html[end:]
-    html = html.replace('$("pdf").src=current.pdf_available?"/pdf/"+id:"about:blank"',
-                        '$("pdf").src="/pdf/"+id')
-    html = html.replace('$("pdf").hidden=!current.pdf_available', '$("pdf").hidden=false')
-    html = html.replace('$("pdfnote").textContent=current.pdf_available?current.pdf_name:"対応する原本がdataフォルダに見つかりません。"',
-                        '$("pdfnote").textContent="公開用のサンプル請求書"')
+<input id="comma" type="checkbox"><button id="ingest" disabled>取り込む</button></div></section>''' + after
     script = '''$("sample-receipt").onclick=async()=>{
   try{
     const result=await api("/api/demo/receipt",{});
-    if(current)await openReview(current.id);
+    if(current){const id=current.id;await load();await openReview(id)}
     message(result.reused?"この受領はすでに登録されています。":"追加受領10個を登録しました。");
   }catch(e){message(e.message)}
 };
 '''
-    return html.replace('load().catch(e=>message(e.message));\n</script>', script + 'load().catch(e=>message(e.message));\n</script>')
+    if browser:
+        html = html.replace("<!-- REVIEW_HEADER_LINK -->",
+                            ' · <a style="color:inherit" href="../">プロジェクト紹介</a>')
+        html = html.replace("<!-- REVIEW_CLIENT -->", '<script src="./review-client.js"></script>')
+        script += '''window.invoiceReviewPDF=id=>"./sample-"+id+".pdf";
+message("照合エンジンを読み込んでいます。初回は少し時間がかかります。");'''
+    else:
+        script += 'window.invoiceReviewPDF=id=>"/pdf/"+id;'
+    return html.replace('/* REVIEW_BEFORE_LOAD */', script)
 
 
 PAGE = public_html()
@@ -238,7 +247,7 @@ class PublicHandler(ui.Handler):
 
             ident = body["id"]
             invoice = body["invoice"]
-            ui.shape(invoice)
+            flow.check_edited_invoice(invoice)
             if type(ident) is not int or ident not in (1, 2, 3) or len(invoice["lines"]) > 12:
                 raise ValueError("Invalid demo invoice")
             if any(len(value) > 128 for obj in [invoice, *invoice["lines"]]
@@ -251,11 +260,10 @@ class PublicHandler(ui.Handler):
                     actor, note = body["actor"], body["note"]
                     if not isinstance(actor, str) or not isinstance(note, str) or len(actor) > 128 or len(note) > 500:
                         raise ValueError("Check the reviewer name and reason")
-                    return self.reply(flow.approve(conn, ident, actor, note, invoice))
+                    return self.reply(ui.approve_draft(conn, ident, invoice, body))
                 with conn:
                     conn.execute("BEGIN")
-                    row = conn.execute("SELECT po FROM reviews WHERE id=?", (ident,)).fetchone()
-                    return self.reply(flow.assess(conn, invoice, json.loads(row[0])))
+                    return self.reply(ui.validate_draft(conn, ident, invoice))
         except (ValueError, TypeError, KeyError, ArithmeticError):
             return self.reply({"error": "Check the invoice values and request format"}, 400)
 

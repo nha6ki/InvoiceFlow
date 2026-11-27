@@ -57,7 +57,15 @@ class SenderTests(unittest.TestCase):
     def test_response_requires_completed_sheet_fields(self):
         p = s.load_payloads(self.db)[0]
         for body, accepted in [({'message': 'Workflow was started'}, False),
-                               ({**p, 'approved_by': ''}, False), (p, True), ([p], True)]:
+                               ({**p, 'approved_by': ''}, False),
+                               ({**p, 'currency': 'USD'}, False),
+                               ({**p, 'gross_total': 999}, False),
+                               ({**p, 'gross_total': True}, False),
+                               ({**p, 'po_number': 'wrong'}, False),
+                               ({**p, 'issue_date': '07/01/2025'}, False),
+                               ({**p, 'gross_total': 12000}, True),
+                               ({**p, 'gross_total': 12000.0}, True),
+                               (p, True), ([p], True), ([p, {**p, 'po_number': 'wrong'}], False)]:
             response = MagicMock()
             response.__enter__.return_value = response
             response.status = 200

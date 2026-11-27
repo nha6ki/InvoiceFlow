@@ -1,5 +1,7 @@
 """Send approved ledger entries to an n8n Google Sheets upsert workflow."""
 import argparse
+from decimal import Decimal, InvalidOperation
+import re
 import hashlib
 import json
 from pathlib import Path
@@ -59,6 +61,18 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def same_amount(returned, expected):
+    if type(returned) not in (int, str, Decimal):
+        return False
+    if isinstance(returned, str) and not re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?", returned):
+        return False
+    try:
+        value = Decimal(returned)
+        return value.is_finite() and value == Decimal(expected)
+    except InvalidOperation:
+        return False
+
+
 def send(payload, url, timeout):
     request = urllib.request.Request(url, method='POST',
         data=json.dumps(payload, ensure_ascii=False).encode('utf-8'),
@@ -67,18 +81,24 @@ def send(payload, url, timeout):
     with opener.open(request, timeout=timeout) as response:
         if response.status != 200:
             raise ValueError(f'Unexpected HTTP status {response.status}')
-        result = json.loads(response.read().decode('utf-8'))
+        body = response.read().decode('utf-8')
+        result = json.loads(body, parse_float=Decimal)
     items = result if isinstance(result, list) else [result]
     # Immediate webhook acknowledgements must not count as completed writes.
+    # Reject ambiguous responses containing more than one row for the key.
     matching = [item for item in items if isinstance(item, dict)
-                and all(item.get(key) == payload[key] for key in
-                        ('record_key', 'invoice_number', 'approved_by', 'approved_at'))]
-    if len(matching) != 1:
-        raise ValueError('Response did not confirm the invoice and approval fields. '
-                         'Set Webhook Respond to When Last Node Finishes and '
-                         'Response Data to First Entry JSON or All Entries. '
-                         'Check n8n Executions and Sheets before retrying.')
-    return result
+                and item.get("record_key") == payload["record_key"]]
+    keys = (*FIELDS, "approved_by", "approved_at")
+    if len(matching) == 1 and all(
+        same_amount(matching[0].get(key), payload[key]) if key == "gross_total"
+        else matching[0].get(key) == payload[key]
+        for key in keys
+    ):
+        return json.loads(body)
+    raise ValueError('Response did not confirm all invoice and approval fields. '
+                     'Set Webhook Respond to When Last Node Finishes and '
+                     'Response Data to First Entry JSON or All Entries. '
+                     'Check n8n Executions and Sheets before retrying.')
 
 
 def main():

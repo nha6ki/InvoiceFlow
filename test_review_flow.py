@@ -12,6 +12,36 @@ class ReviewTests(unittest.TestCase):
         self.conn.close();self.temp.cleanup()
     def feed(self,obj):
         p=self.root/"answer.json";p.write_text(json.dumps(obj));return f.ingest(self.conn,p,self.po,True)
+    def test_different_ingestion_settings_require_explicit_draft_replacement(self):
+        first = self.feed(self.obj)
+        path = self.root / "answer.json"
+        po = {**self.po, "gross_total": "999"}
+        with self.assertRaisesRegex(ValueError, "different PO snapshot"):
+            f.ingest(self.conn, path, po, True)
+        with self.assertRaisesRegex(ValueError, "decimal setting"):
+            f.ingest(self.conn, path, self.po, False)
+        updated = f.ingest(self.conn, path, po, False, replace_draft_context=True)
+        self.assertEqual(updated["id"], first["id"])
+        self.assertEqual(updated["status"], "needs_review")
+        event = self.conn.execute("SELECT payload FROM events WHERE action='replace_context'").fetchone()
+        self.assertEqual(json.loads(event["payload"])["previous_po"], self.po)
+        self.assertEqual(json.loads(self.conn.execute("SELECT raw FROM reviews").fetchone()[0]), self.obj)
+        self.assertTrue(f.ingest(self.conn, path, po, False)["reused"])
+
+    def test_approved_context_cannot_be_replaced(self):
+        ident = self.feed(self.obj)["id"]
+        f.approve(self.conn, ident, "tester", "Checked")
+        with self.assertRaisesRegex(ValueError, "is registered"):
+            f.ingest(self.conn, self.root / "answer.json", self.po, False, replace_draft_context=True)
+
+    def test_malformed_lines_remain_reviewable_without_rewriting_source(self):
+        for bad in (None, 42, {"item": "not_an_array"}, [None]):
+            with self.subTest(lines=bad):
+                result = self.feed({**self.obj, "lines": bad})
+                self.assertEqual(result["status"], "needs_review")
+                stored = self.conn.execute("SELECT raw FROM reviews WHERE id=?", (result["id"],)).fetchone()[0]
+                self.assertEqual(json.loads(stored)["lines"], bad)
+
     def test_approval_and_replay(self):
         r=self.feed(self.obj)
         self.assertEqual(r["status"],"ready_for_approval")

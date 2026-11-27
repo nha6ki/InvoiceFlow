@@ -49,7 +49,7 @@ For self-hosted Google OAuth, create your own OAuth client, register the callbac
 
 ## Confirm a write
 
-Send from the review UI, then check the row in Sheets. The sender checks the returned record key, invoice number, approval name, and approval timestamp. It does not independently read the spreadsheet after the response or verify every mapped field. An immediate `Workflow was started` acknowledgement is not accepted as a confirmed write.
+Send from the review UI, then check the row in Sheets. The sender requires exactly one row with the expected record key and checks all other mapped fields in that row. Keep text and dates in the original format (for example, `2025-07-01`). The gross total can be a JSON number or a decimal string. This confirms the workflow response, not an independent read of the spreadsheet. An immediate `Workflow was started` acknowledgement is not accepted as a confirmed write.
 
 Repeat the same invoice sequentially: its row should be updated, not appended. Check both invoice numbers after adding the second example. If a request times out or the response is invalid, inspect n8n Executions and Sheets before retrying; delivery may already have occurred.
 
