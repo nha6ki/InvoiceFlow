@@ -1,0 +1,9 @@
+{
+  "po_number": "PO202525478",
+  "supplier": "LE VENDEUR",
+  "currency": "EUR",
+  "lines": [
+    {"item": "SERVICE_FOURNI1", "quantity": "200", "unit_price": "40.00", "line_total": "8000.00"},
+    {"item": "SERVICE_FOURNI2", "quantity": "5", "unit_price": "400.00", "line_total": "2000.00"}
+  ]
+}

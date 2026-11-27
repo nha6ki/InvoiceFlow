@@ -1,0 +1,39 @@
+<script>
+const sheetsPanel=el('section');
+sheetsPanel.hidden=true;
+sheetsPanel.innerHTML='<h2>Google Sheetsへの送信</h2><p class="muted">承認済みの内容を送信します。同じ請求書は既存の行を更新します。</p><button id="sheets-send" class="primary">Google Sheetsへ送信</button><p id="sheets-result" role="status" aria-live="polite"></p><details><summary>この画面からの送信履歴（直近20件）</summary><div id="sheets-history" class="scroll"></div></details>';
+$('registered').after(sheetsPanel);
+let sheetsBusy=false;
+const deliveryNames={sending:'送信中',confirmed:'送信確認済み',unknown:'結果未確認'};
+function renderSheetsHistory(rows){
+  $('sheets-history').replaceChildren(table(['開始日時','結果','詳細'],rows.map(r=>[r.started,deliveryNames[r.status]||r.status,r.message])));
+  $('sheets-result').textContent=rows.length?deliveryNames[rows[0].status]+'：'+rows[0].message:'この画面からの送信履歴はありません。以前のコマンド送信は含まれません。';
+  $('sheets-send').textContent=rows.length?'Google Sheetsへ再送':'Google Sheetsへ送信';
+  $('sheets-send').disabled=sheetsBusy;
+}
+const originalOpenReview=openReview;
+openReview=async function(id){
+  await originalOpenReview(id);
+  sheetsPanel.hidden=current.status!=='registered';
+  if(!sheetsPanel.hidden){
+    $('sheets-result').textContent='送信履歴を読み込み中…';
+    $('sheets-send').disabled=true;
+    const rows=await api('/api/sheets/history/'+id);
+    if(current.id===id)renderSheetsHistory(rows);
+  }
+};
+$('sheets-send').onclick=async()=>{
+  if(sheetsBusy||!current||current.status!=='registered')return;
+  const id=current.id;
+  sheetsBusy=true;$('sheets-send').disabled=true;
+  $('sheets-result').textContent='送信中です。応答を待っています…';
+  try{
+    const result=await api('/api/sheets/send',{id});
+    message(result.status==='confirmed'?'Google Sheetsへの送信を確認しました。':result.message);
+    if(current.id===id)renderSheetsHistory(result.history);
+  }catch(e){
+    message('送信確認が完了しませんでした：'+e.message+'。再送前に実行履歴とシートを確認してください。');
+    if(current.id===id)$('sheets-result').textContent='送信結果を確認できません。請求書を開き直すと保存済みの履歴を確認できます。';
+  }finally{sheetsBusy=false;$('sheets-send').disabled=false;}
+};
+</script>

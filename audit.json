@@ -1,0 +1,145 @@
+[
+  {
+    "file": "Facture_F20260023-LE_FOURNISSEUR-POUR-LE_CLIENT_BASICWL_FX.pdf",
+    "profile": "BASICWL",
+    "type_code": "380",
+    "po_number": "PO201925478",
+    "lines": 0,
+    "missing_reference": []
+  },
+  {
+    "file": "Facture_F20260024-LE_FOURNISSEUR-POUR-LE_CLIENT_BASICWL_FX.pdf",
+    "profile": "BASICWL",
+    "type_code": "380",
+    "po_number": "PO201925478",
+    "lines": 0,
+    "missing_reference": []
+  },
+  {
+    "file": "UC10_F202600004_MULTI-VENDEUR_EXTENDED_FX.pdf",
+    "profile": "EXTENDED",
+    "type_code": "380",
+    "po_number": "PO202525478",
+    "lines": 6,
+    "missing_reference": [
+      "line[1].quantity",
+      "line[1].unit_price",
+      "line[4].quantity",
+      "line[4].unit_price"
+    ]
+  },
+  {
+    "file": "UC11_F202600022_MULTI-VENDEUR_EXTENDED_FX.pdf",
+    "profile": "EXTENDED",
+    "type_code": "380",
+    "po_number": "PO202525478",
+    "lines": 7,
+    "missing_reference": [
+      "line[1].quantity",
+      "line[1].unit_price",
+      "line[5].quantity",
+      "line[5].unit_price"
+    ]
+  },
+  {
+    "file": "UC12_F202600025_SOUS-LIGNE_EXTENDED_FX.pdf",
+    "profile": "EXTENDED",
+    "type_code": "380",
+    "po_number": "PO202525478",
+    "lines": 4,
+    "missing_reference": [
+      "line[4].unit_price"
+    ]
+  },
+  {
+    "file": "UC13_AUTOF202600028_EN16931_FX.pdf",
+    "profile": "EN16931",
+    "type_code": "389",
+    "po_number": "PO202525478",
+    "lines": 1,
+    "missing_reference": []
+  },
+  {
+    "file": "UC13_AUTOF202600035_BIDIRECTIONNELLE_EXTENDED_FX.pdf",
+    "profile": "EXTENDED",
+    "type_code": "389",
+    "po_number": "PO202525478",
+    "lines": 8,
+    "missing_reference": [
+      "line[1].quantity",
+      "line[1].unit_price",
+      "line[3].quantity",
+      "line[3].unit_price"
+    ]
+  },
+  {
+    "file": "UC13_F202600037_EN16931_FX.pdf",
+    "profile": "EN16931",
+    "type_code": "380",
+    "po_number": null,
+    "lines": 5,
+    "missing_reference": [],
+    "pdf_vs_xml_differences": []
+  },
+  {
+    "file": "UC13_F202600037_EXTENDED_FX.pdf",
+    "profile": "EXTENDED",
+    "type_code": "380",
+    "po_number": null,
+    "lines": 5,
+    "missing_reference": []
+  },
+  {
+    "file": "UC1_F202500003_00-INV_20250701_EN16931_FX.pdf",
+    "profile": "EN16931",
+    "type_code": "380",
+    "po_number": "PO202525478",
+    "lines": 2,
+    "missing_reference": [],
+    "pdf_vs_xml_differences": []
+  },
+  {
+    "file": "UC2_F202500004_00-INV_20250701_EN16931_FX.pdf",
+    "profile": "EN16931",
+    "type_code": "380",
+    "po_number": "PO202525478",
+    "lines": 2,
+    "missing_reference": [],
+    "pdf_vs_xml_differences": []
+  },
+  {
+    "file": "UC3_F202500005_00-INV_20250701_EN16931_FX.pdf",
+    "profile": "EN16931",
+    "type_code": "380",
+    "po_number": "PO202525478",
+    "lines": 2,
+    "missing_reference": [],
+    "pdf_vs_xml_differences": []
+  },
+  {
+    "file": "UC4_F202500006_00-INV_20250701_EN16931_FX.pdf",
+    "profile": "EN16931",
+    "type_code": "380",
+    "po_number": "PO202525478",
+    "lines": 2,
+    "missing_reference": [],
+    "pdf_vs_xml_differences": []
+  },
+  {
+    "file": "UC4b_F202500010_00-INVCORR_20250702_EN16931_FX.pdf",
+    "profile": "EN16931",
+    "type_code": "384",
+    "po_number": "PO202525478",
+    "lines": 2,
+    "missing_reference": []
+  },
+  {
+    "file": "UC5_F202500007_00-INV_20250702_EN16931_FX.pdf",
+    "profile": "EN16931",
+    "type_code": "380",
+    "po_number": "PO202525478",
+    "lines": 2,
+    "missing_reference": [],
+    "pdf_vs_xml_differences": []
+  }
+]
