@@ -43,7 +43,7 @@ The manually verified model was `qwen3.5:9b-q8_0`. Install that model in Ollama 
 
 Open http://localhost:8765. Import the `.stream.jsonl` response and `fixtures/po-uc1.json`. Inspect the PDF before approval. For model values already using decimal points, leave the comma-decimal option unchecked. Choose the conversion according to the saved numeric strings; do not enable it just because the PDF uses French notation.
 
-The UI can review and approve without n8n. Configure [Google Sheets delivery](docs/N8N.md) before using its send button. See [Japanese operating instructions](docs/OPERATIONS.ja.md) and [validation scope](docs/VALIDATION.md).
+The UI can review and approve without n8n. Configure [Google Sheets delivery](docs/N8N.md) before using its send button. See [Japanese operating instructions](docs/OPERATIONS.ja.md), [validation scope](docs/VALIDATION.md), and [automated tests](docs/TESTING.md).
 
 ## Components
 

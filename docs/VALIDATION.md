@@ -26,3 +26,7 @@ The two documents are related official examples, not independent layouts or real
 `audit.json` belongs to the earlier text-layer baseline and must not be presented as the vision model's benchmark. Images are clean rasterizations of PDFs, not camera scans. The vision evaluator compares six invoice fields and five fields per reference line, including line count; it does not validate every character in the document.
 
 Fresh-environment installation, the entire local test suite, and live Google OAuth configuration must be checked by the person reproducing the project. The publication package has not been installed on a fresh user machine during this preparation step.
+
+## Publication-copy test run
+
+After fetching the public PDFs and correcting SQLite/HTTP resource cleanup, the operator ran the full default suite on Python 3.14: 28 tests discovered, 27 successful, and 1 optional browser test skipped. The supplied log showed no ResourceWarning. The added CI configuration enables that browser test; GitHub-hosted results are recorded separately in Actions.
