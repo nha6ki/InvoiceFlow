@@ -138,33 +138,19 @@ def public_html(browser=False):
         if browser else "サンプル以外の個人情報を入力しないでください。セッションは1時間操作がないと終了します。"
     )
     # Keep the IDs used by the original page script, with fixture ingestion disabled.
-    html = before + f'''<section><h2>2件の請求書を照合する</h2>
-<ol>
-<li><strong>明細金額を訂正する · F202500003</strong><br>明細額9,600を原本PDFと照らし合わせ、正しい値に直して「照合し直す」を押します。</li>
-<li><strong>分割請求を確認する · DEMO-INV-002</strong><br>受領済み60個のうち40個は請求済みです。今回の30個を承認できない理由を確認し、追加受領を登録します。</li>
-</ol>
-<p>3件目の DEMO-INV-001 は、上記の40個を登録した請求書です。承認時の記録を参照できます。</p>
+    html = before + f'''<section><h2>原本を確認してCSV出力</h2><p>請求書を開き、原本と入力欄を比較します。誤りがあれば「修正を保存」、確認が終わったら「確認してCSV出力」を押してください。支払承認・送金は行いません。</p>
 <p class="muted">{session_help}</p>
 <div hidden><select id="answer"></select><select id="po"></select>
 <input id="comma" type="checkbox"><button id="ingest" disabled>取り込む</button></div></section>''' + after
-    html = html.replace('<div id="reconciliation" class="scroll" hidden></div>', '<div id="reconciliation" class="scroll" hidden></div><button id="sample-receipt" type="button" hidden>サンプル受領を10個追加</button>')
-    script = '''$("sample-receipt").onclick=async()=>{
-  try{
-    const result=await api("/api/demo/receipt",{});
-    if(current){const id=current.id;await load();await openReview(id)}
-    message(result.reused?"この受領はすでに登録されています。":"追加受領10個を登録しました。");
-  }catch(e){message(e.message)}
-};
-'''
+    script = ""
     if browser:
         html = html.replace("<!-- REVIEW_HEADER_LINK -->",
                             ' · <a style="color:inherit" href="../">プロジェクト紹介</a>')
-        html = html.replace("<!-- REVIEW_CLIENT -->", '<script src="./review-client.js?v=review-stages-2"></script>')
+        html = html.replace("<!-- REVIEW_CLIENT -->", '<script src="./review-client.js?v=simple-review-1"></script>')
         script += '''window.invoiceReviewPDF=id=>"./sample-"+id+".pdf";
 message("照合エンジンを読み込んでいます。初回は少し時間がかかります。");'''
     else:
         script += 'window.invoiceReviewPDF=id=>"/pdf/"+id;'
-    html = html.replace('reconciliation(current.reconciliation)}', 'reconciliation(current.reconciliation);$("sample-receipt").hidden=current.current.invoice_number!=="DEMO-INV-002" || current.status==="registered"}')
     return html.replace('/* REVIEW_BEFORE_LOAD */', script)
 
 

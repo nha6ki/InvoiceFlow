@@ -21,3 +21,6 @@ One row per invoice line (an invoice row if no lines exist). Invoice header fiel
 CSV is not a ledger registration or a payment instruction. Import it into Google Sheets manually if desired. The existing n8n sender still accepts only matching-approved ledger records; its safeguards have not been loosened. Source output and source PDFs remain unchanged.
 
 Run `python3 -m unittest test_transcription -v` for confirmation, invalidation, stale edits, duplicate acknowledgement, discounts and CSV safety checks.
+
+## Simplified review screen
+The screen now offers Save corrections and Confirm and export CSV. Both use one reviewer and notes field. The source is expanded by default. PO recheck, matching approval, receipt actions and the matching ledger are removed from this screen. Existing matching APIs, CLI operations, historical records and approved-only Sheets sending remain available; they are not part of this review flow. Confirmation and CSV generation occur in sequence with the same server validation and audit trail.
