@@ -36,7 +36,6 @@ Select your Google Sheets credential, spreadsheet, and `Invoices` tab. Use `reco
 | po_number | `{{ $json.body.po_number }}` |
 | approved_by | `{{ $json.body.approved_by }}` |
 | approved_at | `{{ $json.body.approved_at }}` |
-
 | confirmed_by | `{{ $json.body.confirmed_by }}` |
 | confirmed_at | `{{ $json.body.confirmed_at }}` |
 | confirmation_note | `{{ $json.body.confirmation_note }}` |

@@ -19,3 +19,8 @@ token*.json
 .n8n/
 backups/
 *.zip
+
+# Generated local review preparation and publication data
+prepared-review-*/
+model-review-*/
+public-review-data-*/
