@@ -159,7 +159,7 @@ def public_html(browser=False):
     if browser:
         html = html.replace("<!-- REVIEW_HEADER_LINK -->",
                             ' · <a style="color:inherit" href="../">プロジェクト紹介</a>')
-        html = html.replace("<!-- REVIEW_CLIENT -->", '<script src="./review-client.js"></script>')
+        html = html.replace("<!-- REVIEW_CLIENT -->", '<script src="./review-client.js?v=review-stages-2"></script>')
         script += '''window.invoiceReviewPDF=id=>"./sample-"+id+".pdf";
 message("照合エンジンを読み込んでいます。初回は少し時間がかかります。");'''
     else:

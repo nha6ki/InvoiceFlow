@@ -97,6 +97,12 @@ $("approve").onclick=async()=>{const b=$("approve");b.disabled=true;try{const r=
 function transcriptionCheck(text){const terms={"required for export": "出力に必要な項目です", "not recorded; verify against source": "未記載です。原本を確認してください", "use YYYY-MM-DD": "日付はYYYY-MM-DDで入力してください", "use a three-letter code or leave missing": "通貨は英字3文字、または未記載にしてください", "not recorded": "未記載です", "invalid decimal": "小数点を使った数値に直してください", "quantity × unit price differs from line amount; verify discounts, charges and price basis": "数量×単価（税抜）と明細金額（税抜）が異なります。値引き・加算・単価（税抜）の基準数量を原本で確認してください", "no line items recorded": "明細が記録されていません", "structured rows require manual verification; do not sum parent and child rows together": "階層明細は手動で確認してください。親行と子行を二重に合計しないでください", "possible duplicate review IDs": "重複候補の記録ID"};for(const [key,value] of Object.entries(terms))text=text.replace(key,value);return text}
 function showTranscription(){
  const t=current.transcription;
+ if(!t){
+  $("workflow-states").replaceChildren();
+  $("transcription-checks").replaceChildren(el("p","確認データを読み込めません。ページを再読み込みしてください。原本は確認できます。"));
+  $("export-transcription").disabled=true;$("confirm-transcription").disabled=true;
+  return;
+ }
  $("workflow-states").replaceChildren(table(["工程","状態"],[
  ["転記確認",t.status==="confirmed"?"確認済み":"未確認"],
  ["発注照合",({unavailable:"未実施（発注台帳なし）",registered:"照合承認済み",matched:"一致（承認待ち）",issues:"不一致・要確認"})[t.matching]],
