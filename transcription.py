@@ -1,7 +1,7 @@
 """Audited transcription confirmation, independent of PO approval and payment.
 
 A confirmation attests to a saved snapshot, not a purchase or tax decision.
-CSV exports never enter the approved ledger or the Google Sheets delivery queue.
+Confirmation does not enter the PO-approved ledger. Local Sheets delivery is explicit.
 """
 import csv
 import hashlib
@@ -72,7 +72,11 @@ def inspect(invoice):
 
 
 def state(conn, ident):
-    row, invoice, revision, digest = snapshot(conn, ident)
+    return _state_from_snapshot(conn, ident, snapshot(conn, ident))
+
+
+def _state_from_snapshot(conn, ident, current):
+    row, invoice, revision, digest = current
     event = conn.execute("SELECT * FROM events WHERE review_id=? AND action='confirm_transcription' ORDER BY id DESC LIMIT 1", (ident,)).fetchone()
     confirmation = None
     if event:
@@ -110,7 +114,7 @@ def confirm(conn, ident, body):
         row, invoice, revision, digest = snapshot(conn, ident)
         if body.get('invoice') != invoice or body.get('revision') != revision:
             raise ValueError('Save edits and reopen the invoice before confirming')
-        assessment = state(conn, ident)
+        assessment = _state_from_snapshot(conn, ident, (row, invoice, revision, digest))
         if assessment['errors']:
             raise ValueError('; '.join(assessment['errors']))
         duplicates = assessment['possible_duplicate_review_ids']
@@ -141,7 +145,7 @@ def export_csv(conn, ident, expected_revision):
     with conn:
         conn.execute('BEGIN')
         row, invoice, revision, digest = snapshot(conn, ident)
-        status = state(conn, ident)
+        status = _state_from_snapshot(conn, ident, (row, invoice, revision, digest))
         if not status['confirmation'] or revision != expected_revision:
             raise ValueError('Confirm the current saved transcription before exporting')
         confirmation = status['confirmation']
