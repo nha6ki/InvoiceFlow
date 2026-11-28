@@ -15,7 +15,7 @@ PDF変換には `pdftoppm`（Ubuntuの `poppler-utils`）が必要です。Ollam
 ## 一つの書類を抽出
 
 ```bash
-python3 extract_invoice.py \
+python3 -m invoiceflow.extract_invoice \
   --input data/UC2_F202500004_00-INV_20250701_EN16931_FX.pdf \
   --output vision-results-inputs \
   --model qwen3.5:9b-q8_0
@@ -37,7 +37,7 @@ python3 extract_invoice.py \
 UC2とUC12を異なるレイアウトの入力として使い、UC2のPNG・JPEG版も処理します。次の画像2件はPDFと同一書類の形式比較です。
 
 ```bash
-python3 workflow.py fetch
+python3 -m invoiceflow.workflow fetch
 mkdir -p data/input-formats
 pdftoppm -f 1 -singlefile -r 200 -png \
   data/UC2_F202500004_00-INV_20250701_EN16931_FX.pdf \
@@ -52,7 +52,7 @@ for document in \
   data/input-formats/uc2.png \
   data/input-formats/uc2.jpg
 do
-  python3 extract_invoice.py --input "$document" --output vision-results-inputs || break
+  python3 -m invoiceflow.extract_invoice --input "$document" --output vision-results-inputs || break
 done
 ```
 
@@ -63,7 +63,7 @@ done
 結果はプロジェクト内の `vision-results*` フォルダに置いてください。
 
 ```bash
-python3 review_ui.py --db review-inputs.sqlite --port 8766
+python3 -m invoiceflow.review_ui --db review-inputs.sqlite --port 8766
 ```
 
 `http://localhost:8766` を開き、対象の `invoice.stream.jsonl` を選んで取り込みます。対応する発注JSONがなければ発注書なしを選択できます。画面の原本PDFまたは画像と入力欄を比較します。原本コピーのハッシュが変わった場合は表示を停止します。必要な訂正を行い、確認者・メモとチェックを入力して「確認してCSV出力」を押します。発注照合は別工程です。
@@ -72,6 +72,6 @@ UC2には `fixtures/po-uc1.json` が対応します。UC12用の発注情報は�
 
 ## 検証範囲
 
-自動テストでは画像の向き・透明部分、2ページPDFの順序、破損画像、原本照合、原本配信、出力打切りを確認します。モデル応答はテスト用に置き換えています。`RUN_BROWSER_TEST=1` では画像表示と承認・台帳登録もブラウザで確認します。実際のQwenによる精度・時間は上記コマンドを手元の環境で実行して測定します。
+自動テストでは画像の向き・透明部分、2ページPDFの順序、破損画像、原本照合、原本配信、出力打切りを確認します。モデル応答はテスト用に置き換えています。`RUN_BROWSER_TEST=1` では画像表示と転記確認・CSV出力もブラウザで確認します。実際のQwenによる精度・時間は上記コマンドを手元の環境で実行して測定します。
 
-従来の `vision_eval.py --file ...` は公開サンプルの評価用として利用できます。PDFページ準備は新しい入力処理を共用し、従来のDPIと画像サイズを維持します。
+従来の `python -m invoiceflow.vision_eval --file ...` は公開サンプルの評価用として利用できます。PDFページ準備は新しい入力処理を共用し、従来のDPIと画像サイズを維持します。

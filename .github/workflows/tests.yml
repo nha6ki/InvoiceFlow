@@ -42,7 +42,7 @@ jobs:
           python -m pip install -r requirements-test.txt
           python -m playwright install --with-deps chromium
       - name: Fetch and verify pinned public samples
-        run: python workflow.py fetch
+        run: python -m invoiceflow.workflow fetch
       - name: Run tests including browser review
         env:
           RUN_BROWSER_TEST: '1'

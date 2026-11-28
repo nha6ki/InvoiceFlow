@@ -29,6 +29,7 @@
 ## 開発・保守
 
 - [構成・責務・生成データ](ARCHITECTURE.md)
+- [フォルダ整理後の起動・移行](REPOSITORY_LAYOUT.ja.md)
 - [テストとCI](TESTING.md)
 - [変更の進め方](../CONTRIBUTING.md)
 

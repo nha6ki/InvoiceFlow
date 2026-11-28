@@ -3,5 +3,5 @@ services:
     name: invoiceflow-review
     runtime: docker
     plan: free
-    dockerfilePath: ./Dockerfile.review
+    dockerfilePath: ./deploy/Dockerfile.review
     healthCheckPath: /healthz

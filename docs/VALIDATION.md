@@ -43,10 +43,10 @@ This demo injects a tax-inclusive line amount into a JSON fixture based on the U
 ```bash
 demo_dir="$(mktemp -d)"
 demo_db="$demo_dir/review.sqlite"
-python3 review_flow.py --db "$demo_db" ingest \
+python3 -m invoiceflow.review_flow --db "$demo_db" ingest \
   fixtures/amount-review/UC1_F202500003_00-INV_20250701_EN16931_FX.json \
   --po fixtures/po-uc1.json
-python3 review_ui.py --db "$demo_db" --port 8767
+python3 -m invoiceflow.review_ui --db "$demo_db" --port 8767
 ```
 
 Open http://localhost:8767 and select F202500003. The first line shows 200 × 40 = 8,000, an input of 9,600, and a difference of 1,600. Compare with the PDF, correct the line to 8000.00, recheck, and approve with a reason. A regression test verifies that the incorrect input cannot enter the ledger and that approval history retains the before and after values.

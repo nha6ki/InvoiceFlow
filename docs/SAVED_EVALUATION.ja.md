@@ -15,7 +15,7 @@
 ## 実行例
 
 ```bash
-python3 evaluate_saved_invoice.py \
+python3 -m invoiceflow.evaluate_saved_invoice \
   --prediction vision-results-structure/対象フォルダ/invoice.json \
   --reference-pdf data/UC12_F202600025_SOUS-LIGNE_EXTENDED_FX.pdf \
   --output vision-results-structure/対象フォルダ/text-evaluation.json

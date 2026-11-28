@@ -12,10 +12,12 @@ To reproduce locally from the repository root:
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-test.txt
 .venv/bin/python -m playwright install --with-deps chromium
-.venv/bin/python workflow.py fetch
+.venv/bin/python -m invoiceflow.workflow fetch
 RUN_BROWSER_TEST=1 .venv/bin/python -W default::ResourceWarning -m unittest discover -v
 ```
 
 Install `poppler-utils` separately if necessary. Playwright's `--with-deps` step may request administrative privileges to install Linux system libraries. Browser tests use temporary databases and local servers; they do not use the operator's review database. The existing browser test writes a diagnostic image to `/tmp/invoice-review-ui.png`; CI does not publish this image.
 
 After pushing the workflow, inspect both Python jobs under the repository's Actions tab. Local test success does not establish that the GitHub-hosted jobs have passed.
+
+Application code is in `invoiceflow/` and tests are in `tests/`. Root discovery is unchanged. Run an individual module with `python -m unittest tests.test_transcription -v`. Package-layout tests check CLI entry points, asset serving, runtime data paths and the minimal hosted application tree.

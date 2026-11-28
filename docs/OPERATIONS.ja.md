@@ -7,13 +7,13 @@ Ollamaは新しく抽出するとき、n8nはGoogle Sheetsへ送信するとき�
 
 ```bash
 # クローンしたリポジトリの直下で実行します。
-.venv/bin/python review_sheets_ui.py --db review.sqlite
+.venv/bin/python -m invoiceflow.review_sheets_ui --db review.sqlite
 ```
 
 http://localhost:8765 を開きます。終了は起動したターミナルで Ctrl+C。
 同じポートで古い review_ui.py を起動している場合は、先に停止してください。
 
-新しい環境では `review_flow.py --db review.sqlite list` でDBを初期化してから起動します。
+新しい環境では `python -m invoiceflow.review_flow --db review.sqlite list` でDBを初期化してから起動します。
 既存のDBは削除せず使います。別フォルダにある場合は `--db` にそのDBの絶対パスを指定してください。新しいDBには既存の請求書は入りません。
 
 ## 確認と送信

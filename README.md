@@ -15,7 +15,7 @@ Review invoice fields against the original PDF or image, correct extraction erro
 - Separate two-way and three-way matching against purchase orders, receipts and prior approvals.
 - Saved-output evaluation and automated tests. Model completion alone does not establish extraction accuracy.
 
-The portfolio's browser demo is maintained in the [website repository](https://github.com/nha6ki/nha6ki.github.io/tree/redesign-astro/site). It uses saved samples; it does not run Ollama or send requests to a visitor's local n8n. Its sample list and deployment are separate from this repository's local database. `public_review.py` and the Docker/Render files are a separate hosted sample implementation, not the portfolio deployment.
+The portfolio's browser demo is maintained in the [website repository](https://github.com/nha6ki/nha6ki.github.io/tree/redesign-astro/site). It uses saved samples; it does not run Ollama or send requests to a visitor's local n8n. Its sample list and deployment are separate from this repository's local database. `invoiceflow/public_review.py` and the Docker/Render files are a separate hosted sample implementation, not the portfolio deployment.
 
 ## Start locally (WSL / Linux)
 
@@ -29,7 +29,7 @@ cd InvoiceFlow
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 sudo apt-get install poppler-utils
-.venv/bin/python workflow.py fetch
+.venv/bin/python -m invoiceflow.workflow fetch
 ```
 
 `fetch` downloads the public examples listed in `sources.json` and checks their hashes. It does not populate the review database.
@@ -39,7 +39,7 @@ sudo apt-get install poppler-utils
 Start local Ollama with `qwen3.5:9b-q8_0` installed, then run:
 
 ```bash
-.venv/bin/python extract_invoice.py \
+.venv/bin/python -m invoiceflow.extract_invoice \
   --input data/UC2_F202500004_00-INV_20250701_EN16931_FX.pdf \
   --output vision-results-inputs \
   --model qwen3.5:9b-q8_0
@@ -50,8 +50,8 @@ PNG and JPEG paths are also accepted. The output folder contains `invoice.stream
 ### 3. Review and export
 
 ```bash
-.venv/bin/python review_flow.py --db review.sqlite list
-.venv/bin/python review_sheets_ui.py --db review.sqlite --port 8765
+.venv/bin/python -m invoiceflow.review_flow --db review.sqlite list
+.venv/bin/python -m invoiceflow.review_sheets_ui --db review.sqlite --port 8765
 ```
 
 The first command initializes a new database if needed. For existing records, use the same existing DB path in both commands; a new DB starts empty.
@@ -71,8 +71,8 @@ Configure [n8n and the sheet columns](docs/N8N.md), following the [confirmed-del
 CLI equivalent, for an existing confirmed review ID:
 
 ```bash
-.venv/bin/python send_to_sheets.py --db review.sqlite --id 1
-.venv/bin/python send_to_sheets.py --db review.sqlite --id 1 --send
+.venv/bin/python -m invoiceflow.send_to_sheets --db review.sqlite --id 1
+.venv/bin/python -m invoiceflow.send_to_sheets --db review.sqlite --id 1 --send
 ```
 
 The first command previews; the second sends. `--id` is a **review ID**. The explicit `--ledger-id` option is the legacy matching-approved ledger path.
@@ -83,18 +83,16 @@ Sheets receives invoice headers and confirmation metadata, not line items. A con
 
 | Location | Responsibility |
 |---|---|
-| `extract_invoice.py`, `document_input.py`, `vision_backend.py` | Input preparation, model calls and saved extraction |
-| `review_flow.py`, `transcription.py`, `three_way.py` | Review persistence, confirmation/CSV and optional matching |
-| `review_ui.py`, `review_ui.html`, `review_source.js` | Shared review interface and source display |
-| `review_sheets_ui.py`, `sheets_panel.html`, `send_to_sheets.py` | Local delivery interface, sender and delivery history |
-| `vision_eval.py`, `evaluate_saved_invoice.py`, `replay_layout_eval.py`, `scan_eval.py` | Evaluation entry points |
-| `workflow.py`, `sources.json`, `audit.json` | Sample download, references and historical text-parser baseline |
-| `test_*.py`, `.github/workflows/` | Regression tests and CI |
+| `invoiceflow/` | Python application: extraction, review, matching, confirmation, delivery and evaluation |
+| `invoiceflow/web/` | Review HTML, Sheets panel and source-display JavaScript |
+| `tests/` | Regression and browser tests |
 | `fixtures/` | Versioned test/demo inputs; synthetic POs and receipts |
 | `docs/` | Setup, operating instructions, architecture and evidence |
-| `public_review.py`, `Dockerfile.review`, `render.yaml` | Separate hosted sample implementation |
+| `deploy/` | Docker definition for the separate hosted sample implementation |
+| `.github/workflows/` | CI configuration |
+| `sources.json`, `audit.json` | Pinned sample definitions and historical baseline metadata |
 
-See [the structure guide](docs/ARCHITECTURE.md) for dependencies, generated data and layout decisions. Python entry points and adjacent UI assets stay at the root to preserve existing commands and path resolution.
+Run application commands as `python -m invoiceflow.<module>` from the repository root. For example, `python -m invoiceflow.review_sheets_ui --db review.sqlite`. The former root-level `.py` entry points have moved; options and runtime data locations are unchanged. See [migration instructions](docs/REPOSITORY_LAYOUT.ja.md) and [the structure guide](docs/ARCHITECTURE.md).
 
 ## Tests and evidence
 

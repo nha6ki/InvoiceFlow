@@ -13,11 +13,11 @@ demo_dir="$(mktemp -d)"
 demo_db="$demo_dir/review.sqlite"
 po=fixtures/po-three-way.json
 demo=fixtures/three-way
-python3 review_flow.py --db "$demo_db" receive "$demo/receipt-1.json" --po "$po" &&
-python3 review_flow.py --db "$demo_db" ingest "$demo/invoice-1.json" --po "$po" &&
-python3 review_flow.py --db "$demo_db" approve 1 --actor Demo --note "初回受領を確認" --confirmed-gross-total 400.00 &&
-python3 review_flow.py --db "$demo_db" ingest "$demo/invoice-2.json" --po "$po" &&
-python3 review_flow.py --db "$demo_db" approve 2 --actor Demo --note "受領残数を確認" --confirmed-gross-total 300.00
+python3 -m invoiceflow.review_flow --db "$demo_db" receive "$demo/receipt-1.json" --po "$po" &&
+python3 -m invoiceflow.review_flow --db "$demo_db" ingest "$demo/invoice-1.json" --po "$po" &&
+python3 -m invoiceflow.review_flow --db "$demo_db" approve 1 --actor Demo --note "初回受領を確認" --confirmed-gross-total 400.00 &&
+python3 -m invoiceflow.review_flow --db "$demo_db" ingest "$demo/invoice-2.json" --po "$po" &&
+python3 -m invoiceflow.review_flow --db "$demo_db" approve 2 --actor Demo --note "受領残数を確認" --confirmed-gross-total 300.00
 ```
 
 最初の請求は `registered`、2件目は `needs_review` になります。2件目の `reconciliation` に受領60、承認済み40、今回30、残数20、超過10が表示されます。
@@ -27,8 +27,8 @@ python3 review_flow.py --db "$demo_db" approve 2 --actor Demo --note "受領残�
 同じ端末で追加受領を登録し、レビュー画面を開きます。
 
 ```bash
-python3 review_flow.py --db "$demo_db" receive "$demo/receipt-2.json" --po "$po" &&
-python3 review_ui.py --db "$demo_db" --port 8766
+python3 -m invoiceflow.review_flow --db "$demo_db" receive "$demo/receipt-2.json" --po "$po" &&
+python3 -m invoiceflow.review_ui --db "$demo_db" --port 8766
 ```
 
 http://localhost:8766 で `DEMO-INV-002` を開き、「照合し直す」を押します。受領累計70、残数30、超過0を確認し、原本PDFの税込合計（デモの2件目は `300.00`）を専用欄に入力し、確認者と理由を添えて承認します。入力値が請求値と一致した場合にだけ登録されます。承認後も画面には承認時点の数量と参照した受領ID、承認済み請求書番号が表示されます。

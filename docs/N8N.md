@@ -63,9 +63,9 @@ Repeat the same invoice sequentially: its row should be updated, not appended. C
 CLI preview and explicit send (use the actual review ID):
 
 ```bash
-.venv/bin/python review_flow.py --db review.sqlite list
-.venv/bin/python send_to_sheets.py --db review.sqlite --id 1
-.venv/bin/python send_to_sheets.py --db review.sqlite --id 1 --send
+.venv/bin/python -m invoiceflow.review_flow --db review.sqlite list
+.venv/bin/python -m invoiceflow.send_to_sheets --db review.sqlite --id 1
+.venv/bin/python -m invoiceflow.send_to_sheets --db review.sqlite --id 1 --send
 ```
 
 CLI transcription deliveries appear in the UI history. Confirmation timestamps come from the confirmation event, not the send time. Edits require reconfirmation. The explicit --ledger-id option retains the legacy PO-approved delivery mode; it does not use the new transcription delivery log.

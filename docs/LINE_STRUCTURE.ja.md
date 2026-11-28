@@ -14,7 +14,7 @@
 ## 構造を保持する抽出
 
 ```bash
-python3 extract_invoice.py \
+python3 -m invoiceflow.extract_invoice \
   --input data/UC12_F202600025_SOUS-LIGNE_EXTENDED_FX.pdf \
   --line-structure \
   --reference-pdf data/UC12_F202600025_SOUS-LIGNE_EXTENDED_FX.pdf \
@@ -30,9 +30,9 @@ python3 extract_invoice.py \
 UC12に対応する実際の発注台帳は用意されていません。抽出結果の確認用に `--review-only` を指定できます。
 
 ```bash
-python3 review_flow.py --db review-uc12.sqlite ingest \
+python3 -m invoiceflow.review_flow --db review-uc12.sqlite ingest \
   /path/to/invoice.stream.jsonl --review-only --decimal-comma
-python3 review_ui.py --db review-uc12.sqlite --port 8767
+python3 -m invoiceflow.review_ui --db review-uc12.sqlite --port 8767
 ```
 
 `http://localhost:8767` で対象の請求書を開きます。「原本から抽出した明細構造」には元のモデル出力の種別・親行・説明・単価を表示します。欠損値は「—」で表示します。抽出が間違っている場合は、原本との相違を履歴とともに確認できます。

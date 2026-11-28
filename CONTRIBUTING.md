@@ -1,6 +1,6 @@
 # Development checks
 
-Start with the [README](README.md) and [structure guide](docs/ARCHITECTURE.md). Run commands from the repository root.
+Start with the [README](README.md) and [structure guide](docs/ARCHITECTURE.md). Run commands from the repository root. Application code belongs in `invoiceflow/`, UI assets in `invoiceflow/web/`, and tests in `tests/`. Use package-relative imports in the application and `from invoiceflow import ...` in tests.
 
 ## Make a focused change
 

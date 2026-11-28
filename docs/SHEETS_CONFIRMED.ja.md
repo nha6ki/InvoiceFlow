@@ -35,7 +35,7 @@ WebhookはRespondをWhen Last Node Finishes、Response DataをFirst Entry JSON�
 
 ```bash
 cd "$HOME/projects/invoice-workflow-public"
-"$HOME/projects/invoice-workflow/.venv/bin/python" review_sheets_ui.py --db review.sqlite --port 8765
+"$HOME/projects/invoice-workflow/.venv/bin/python" -m invoiceflow.review_sheets_ui --db review.sqlite --port 8765
 ```
 
 http://localhost:8765 を開きます。既に同じポートで起動している場合は、その端末でCtrl+Cを押してから起動します。
@@ -52,8 +52,8 @@ CSV出力だけではSheetsに書き込みません。発注書がなくても�
 `--id`は画面のレビューIDです（旧版の台帳IDではありません）。
 
 ```bash
-python3 send_to_sheets.py --db review.sqlite --id 1
-python3 send_to_sheets.py --db review.sqlite --id 1 --send
+python3 -m invoiceflow.send_to_sheets --db review.sqlite --id 1
+python3 -m invoiceflow.send_to_sheets --db review.sqlite --id 1 --send
 ```
 
 1行目はプレビューだけです。2行目は実際に送信します。画面と同じ確認条件・送信履歴を使います。旧方式の台帳送信は明示的な`--ledger-id`オプションに残しています。通常は使用しません。
