@@ -19,7 +19,8 @@ ROOT = Path(__file__).resolve().parent
 def initialize(db):
     # A misspelled path must never create an empty review database.
     with closing(sqlite3.connect(Path(db).resolve().as_uri() + '?mode=rw', uri=True)) as conn:
-        conn.execute('SELECT id FROM ledger LIMIT 1')
+        conn.execute('SELECT id FROM reviews LIMIT 1')
+        sender.delivery_table(conn)
         conn.execute('''CREATE TABLE IF NOT EXISTS sheets_deliveries (
           id INTEGER PRIMARY KEY, review_id INTEGER NOT NULL,
           ledger_id INTEGER NOT NULL, record_key TEXT NOT NULL,
@@ -34,39 +35,19 @@ def history(db, review_id):
     with closing(sqlite3.connect(db)) as conn:
         conn.row_factory = sqlite3.Row
         return [dict(r) for r in conn.execute(
-            'SELECT * FROM sheets_deliveries WHERE review_id=? ORDER BY id DESC LIMIT 20',
-            (review_id,))]
+            """SELECT id,review_id,record_key,started,finished,status,message FROM transcription_deliveries
+               WHERE review_id=? UNION ALL
+               SELECT id,review_id,record_key,started,finished,status,'旧方式：' || message FROM sheets_deliveries
+               WHERE review_id=? ORDER BY started DESC LIMIT 20""", (review_id,review_id))]
+
 
 
 def deliver(server, review_id):
     if not server.delivery_lock.acquire(blocking=False):
         raise ValueError('別の送信が進行中です。完了後に再試行してください。')
     try:
-        with closing(sqlite3.connect(server.db)) as conn:
-            row = conn.execute('SELECT id FROM ledger WHERE review_id=?', (review_id,)).fetchone()
-            if row is None:
-                raise ValueError('承認して台帳に登録した請求書だけ送信できます。')
-            ledger_id = row[0]
-        payload = sender.load_payloads(server.db, ledger_id)[0]
-        with closing(sqlite3.connect(server.db)) as conn:
-            cursor = conn.execute('''INSERT INTO sheets_deliveries
-                (review_id,ledger_id,record_key,started,status,message) VALUES (?,?,?,?,?,?)''',
-                (review_id, ledger_id, payload['record_key'], ui.flow.now(), 'sending', '送信中'))
-            attempt_id = cursor.lastrowid
-            conn.commit()
-        try:
-            sender.send(payload, server.webhook_url, server.delivery_timeout)
-            status, message = 'confirmed', 'n8nから請求書・承認情報の一致する応答を確認しました。'
-        except Exception as exc:
-            # Even a failed HTTP response may follow a successful Sheets write.
-            status = 'unknown'
-            message = ('送信結果を確認できません。n8nの実行履歴とシートを確認してから再送してください。 '
-                       + str(exc)[:1200])
-        with closing(sqlite3.connect(server.db)) as conn:
-            conn.execute('UPDATE sheets_deliveries SET finished=?,status=?,message=? WHERE id=?',
-                         (ui.flow.now(), status, message, attempt_id))
-            conn.commit()
-        return {'status': status, 'message': message, 'history': history(server.db, review_id)}
+        result = sender.deliver_confirmed(server.db, review_id, server.webhook_url, server.delivery_timeout)
+        return {**result, 'history': history(server.db, review_id)}
     finally:
         server.delivery_lock.release()
 
@@ -75,7 +56,7 @@ class Handler(ui.Handler):
     def do_GET(self):
         path = urlsplit(self.path).path
         if path == '/':
-            html = (ROOT / 'review_ui.html').read_text()
+            html = ui.render_html()
             extra = (ROOT / 'sheets_panel.html').read_text()
             html = html.replace('</html>', extra + '</html>').replace('__TOKEN__', self.server.token)
             return self.reply(html.encode(), kind='text/html; charset=utf-8')
@@ -99,7 +80,7 @@ class Handler(ui.Handler):
             body = json.loads(self.rfile.read(size))
             if not isinstance(body, dict) or type(body.get('id')) is not int or body['id'] <= 0:
                 raise ValueError('Invalid review ID')
-            # The browser supplies only a review ID. Approved values come from the DB.
+            # The browser supplies only a review ID. Confirmed values come from the DB.
             result = deliver(self.server, body['id'])
         except (ValueError, TypeError, KeyError, OSError, sqlite3.Error) as exc:
             return self.reply({'error': str(exc)}, 400)
