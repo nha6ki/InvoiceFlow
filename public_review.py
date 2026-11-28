@@ -56,11 +56,11 @@ def sample_pdf(invoice):
         "SAMPLE INVOICE", "Invoice " + invoice["invoice_number"],
         "Supplier: " + invoice["supplier"], "Order: " + invoice["po_number"],
         "Issued: " + invoice["issue_date"], "Currency: " + invoice["currency"],
-        "", "Item | Quantity | Net unit price | Net line amount",
+        "", "Item | Quantity | Unit price (excl. tax) | Line amount (excl. tax)",
     ]
     for line in invoice["lines"]:
         lines.append(" | ".join(line[key] for key in ("item", "quantity", "unit_price", "line_total")))
-    lines += ["", "Tax-inclusive total: " + invoice["gross_total"], "", "Synthetic example for Invoice Review."]
+    lines += ["", "Invoice total (incl. tax): " + invoice["gross_total"], "", "Synthetic example for Invoice Review."]
     parts = ["BT /F1 12 Tf 50 752 Td 24 TL"]
     for line in lines:
         escaped = line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
@@ -196,7 +196,7 @@ class PublicHandler(ui.Handler):
         if method == "GET" and path == "/healthz":
             return self.reply({"status": "ok"})
         get_paths = {"/", "/api/reviews", "/api/ledger", "/api/files"}
-        post_paths = {"/api/validate", "/api/approve", "/api/demo/receipt"}
+        post_paths = {"/api/validate", "/api/approve", "/api/save-draft", "/api/confirm-transcription", "/api/export-transcription", "/api/demo/receipt"}
         if ((method == "GET" and path not in get_paths and not REVIEW_PATH.fullmatch(path))
             or (method == "POST" and path not in post_paths)):
             return self.reply({"error": "Not found"}, 404)
@@ -251,6 +251,11 @@ class PublicHandler(ui.Handler):
                 return self.reply(result)
 
             ident = body["id"]
+            if type(ident) is not int or ident not in (1, 2, 3):
+                raise ValueError("Invalid demo invoice")
+            if path == "/api/export-transcription":
+                with closing(flow.connect(self.server.db)) as conn:
+                    return self.reply(ui.transcription.export_csv(conn, ident, body["revision"]))
             invoice = body["invoice"]
             flow.check_edited_invoice(invoice)
             if type(ident) is not int or ident not in (1, 2, 3) or len(invoice["lines"]) > 12:
@@ -261,6 +266,10 @@ class PublicHandler(ui.Handler):
             if any(isinstance(line.get("lines"), (list, dict)) for line in invoice["lines"]):
                 raise ValueError("Invalid invoice line")
             with closing(flow.connect(self.server.db)) as conn:
+                if path == "/api/confirm-transcription":
+                    return self.reply(ui.transcription.confirm(conn, ident, body))
+                if path == "/api/save-draft":
+                    return self.reply(flow.save_draft(conn, ident, body["actor"], body["note"], invoice, body["expected_current"]))
                 if path == "/api/approve":
                     actor, note = body["actor"], body["note"]
                     if not isinstance(actor, str) or not isinstance(note, str) or len(actor) > 128 or len(note) > 500:

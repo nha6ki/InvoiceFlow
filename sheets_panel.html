@@ -1,7 +1,7 @@
 <script>
 const sheetsPanel=el('section');
 sheetsPanel.hidden=true;
-sheetsPanel.innerHTML='<h2>Google Sheetsへの送信</h2><p class="muted">承認済みの内容を送信します。同じ請求書は既存の行を更新します。</p><button id="sheets-send" class="primary">Google Sheetsへ送信</button><p id="sheets-result" role="status" aria-live="polite"></p><details><summary>この画面からの送信履歴（直近20件）</summary><div id="sheets-history" class="scroll"></div></details>';
+sheetsPanel.innerHTML='<h2>Google Sheetsへの送信</h2><p class="muted">照合承認済みの台帳内容を送信します。転記確認のみの内容はCSVで出力してください。支払承認は行いません。同じ請求書は既存の行を更新します。</p><button id="sheets-send" class="primary">Google Sheetsへ送信</button><p id="sheets-result" role="status" aria-live="polite"></p><details><summary>この画面からの送信履歴（直近20件）</summary><div id="sheets-history" class="scroll"></div></details>';
 $('registered').after(sheetsPanel);
 let sheetsBusy=false;
 const deliveryNames={sending:'送信中',confirmed:'送信確認済み',unknown:'結果未確認'};

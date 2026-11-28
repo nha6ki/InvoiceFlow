@@ -1,15 +1,15 @@
 # InvoiceFlow
 
-A local invoice review workflow: extract fields from PDF page images with an Ollama vision model, check them against purchase orders and receipts, review discrepancies beside the PDF, and send approved records to Google Sheets through n8n.
+A local invoice review workflow: extract fields from PDF page images with an Ollama vision model, review them against the source, confirm the transcription and export CSV. When purchase orders are available, match invoices against orders and receipts, then send matching-approved records to Google Sheets through n8n.
 
-The model reads rendered page images. Embedded Factur-X XML is read separately by the evaluator after inference to check selected fields. Human approval is required before a record enters the review ledger; Google Sheets delivery is a separate explicit action.
+The model reads rendered page images. Embedded Factur-X XML is read separately by the evaluator after inference to check selected fields. Transcription confirmation does not authorize payment or enter the matching-approved ledger. Matching approval remains required for the existing Google Sheets delivery; the CSV export is a separate transcription-only path. This application does not implement payment approval or execute payments.
 
 ## Workflow
 
 1. Download the pinned public example PDFs with `workflow.py fetch`.
 2. Run `vision_eval.py` to save the model response and an evaluation report.
-3. Open the local review UI and import a completed model response with a PO fixture.
-4. Compare the source PDF, extracted fields, and PO. For a three-way PO, the review also checks receipts and prior approvals. Correct values and approve.
+3. Open the local review UI and import a completed model response with an optional PO fixture. Without a PO, choose the transcription-only option.
+4. Save corrections, confirm the saved transcription against the source and download CSV. Missing printed fields may remain blank with a documented reason. If a PO exists, compare the source PDF, extracted fields, and PO. For a three-way PO, the review also checks receipts and prior approvals. Correct values and approve matching separately.
 5. Send the approved record to n8n and inspect the delivery result.
 
 The SQLite ledger retains the original extraction, normalization changes, PO snapshot, and approval events. Delivery history records confirmed responses and uncertain outcomes so a failed request can be investigated before retrying.
@@ -45,12 +45,15 @@ Open http://localhost:8765. Import the `.stream.jsonl` response and `fixtures/po
 
 The UI can review and approve without n8n. Configure [Google Sheets delivery](docs/N8N.md) before using its send button. See [Japanese operating instructions](docs/OPERATIONS.ja.md), [validation scope](docs/VALIDATION.md), and [automated tests](docs/TESTING.md).
 
+See [transcription confirmation and export](docs/TRANSCRIPTION.md) for review states, invalidation rules and CSV fields.
+
 ## Components
 
 | File | Purpose |
 |---|---|
 | `vision_eval.py`, `vision_backend.py` | Render PDF pages, call local vision inference, save responses, compare selected reference fields |
 | `review_flow.py`, `three_way.py` | Validate invoices, reconcile receipts and prior approvals, and maintain the SQLite review ledger |
+| `transcription.py` | Snapshot-based transcription confirmation and CSV export; independent of matching approval |
 | `review_ui.py`, `review_ui.html` | Local review and correction interface |
 | `review_sheets_ui.py`, `sheets_panel.html` | Explicit send action and persistent delivery history |
 | `send_to_sheets.py` | Validate approval records and POST ledger entries to n8n |

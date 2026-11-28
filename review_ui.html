@@ -7,25 +7,25 @@ main{max-width:1600px;margin:auto;padding:24px}button{cursor:pointer;border:1px 
 section,details{background:white;border:1px solid #dbe4df;border-radius:9px;padding:18px;margin-bottom:18px}h2{font-size:18px;margin:0 0 12px}h3{font-size:15px}input,select,textarea{padding:8px;border:1px solid #b6c8bf;border-radius:4px;font:inherit;max-width:100%;background:white}
 input{width:100%}label{display:block;font-size:13px;color:#526963}select{max-width:480px}textarea{width:100%;min-height:65px}table{width:100%;border-collapse:collapse}td,th{padding:9px;text-align:left;border-bottom:1px solid #e4ebe7;vertical-align:top}th{font-size:12px;color:#526963}td input{min-width:65px}tbody tr:hover{background:#f3f8f5}.split{display:grid;grid-template-columns:minmax(300px,.9fr) minmax(550px,1.1fr);gap:18px}.pdf{height:850px;width:100%;border:0}.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.badge{font-size:12px;background:#e3f0e8;border-radius:20px;padding:4px 10px}.warn{background:#fff2dd;color:#7a4b00}.issues{border-left:4px solid #bf852a;padding:10px 16px;background:#fff8eb;margin:12px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}.muted{color:#60756e;font-size:13px}.scroll{overflow-x:auto;min-width:0}.split>*{min-width:0}.review-summary{min-width:0}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #2679c9;outline-offset:2px}#message{position:sticky;top:0;padding:12px 18px;background:#e2eee9;z-index:2;margin-bottom:15px;border-radius:6px}#message:empty{display:none}[hidden]{display:none!important}@media(max-width:1000px){.split{grid-template-columns:minmax(0,1fr)}.pdf{height:380px}.pdf-panel{order:2}main{padding:12px}.fields{grid-template-columns:minmax(0,1fr)}header{gap:12px;flex-wrap:wrap}}
 </style>
-<header><div><h1>Invoice Review</h1><small>書類の確認と承認</small><!-- REVIEW_HEADER_LINK --></div><button onclick="load()">一覧を更新</button></header>
+<header><div><h1>Invoice Review</h1><small>請求書の転記確認と発注照合</small><!-- REVIEW_HEADER_LINK --></div><button onclick="load()">一覧を更新</button></header>
 <main><div id="message" role="status"></div>
 <!-- REVIEW_INTAKE_START --><section><h2>保存済みの抽出結果を取り込む</h2><p class="muted">発注台帳はデモ用の架空データです。取り込み時にモデルの再実行は行いません。</p><div class="toolbar"><label>抽出結果<select id="answer"></select></label><label>発注台帳<select id="po"></select></label><label><input type="checkbox" id="comma" style="width:auto"> 元書類の小数区切りはカンマ</label><button id="ingest">取り込む</button></div></section>
 <!-- REVIEW_INTAKE_END -->
-<section><h2>請求書一覧</h2><div class="scroll"><table><thead><tr><th>請求書番号</th><th>仕入先</th><th>税込合計</th><th>状態</th><th></th></tr></thead><tbody id="queue"></tbody></table></div></section>
+<section><h2>請求書一覧</h2><div class="scroll"><table><thead><tr><th>請求書番号</th><th>仕入先</th><th>請求総額（税込）</th><th>状態</th><th></th></tr></thead><tbody id="queue"></tbody></table></div></section>
 <div id="detail" hidden>
-<section class="review-summary" tabindex="-1" id="summary"><h2 id="summary-title">照合結果</h2><div id="issues"></div><div id="reconciliation" class="scroll" hidden></div></section><div class="split"><section class="pdf-panel"><details><summary>原本を表示</summary><p id="pdfnote" class="muted"></p><iframe class="pdf" title="原本請求書" id="pdf"></iframe><img id="source-image" alt="原本請求書" style="max-width:100%;height:auto" hidden></details></section>
-<div><section><h2 id="title">抽出値と発注値</h2><p class="muted">編集内容は承認時に保存されます。発注値は取り込み時点の記録です。</p><div id="fields" class="fields"></div>
-<section id="structure" hidden><h3>原本から抽出した明細構造</h3><p>空欄の抽出値は「—」で表示します。親子明細・情報行を含む請求書は確認待ちになります。</p><div id="structure-table" class="scroll"></div></section><h3>請求書の明細（編集可）</h3><div class="scroll"><table><thead><tr><th>行ID</th><th>品目名</th><th>数量</th><th>純単価</th><th>税抜明細額</th></tr></thead><tbody id="lines"></tbody></table></div>
-<h3>発注台帳の明細</h3><div id="order" class="scroll"></div>
-<div id="approval"><label id="gross-confirmation" hidden>原本の税込合計（税額は自動照合しません）<input id="confirmed-gross-total" inputmode="decimal" placeholder="原本の金額を小数点「.」で入力"></label><label>確認者<input id="actor" placeholder="確認者名"></label><label>確認・修正理由<textarea id="note" placeholder="原本を確認した内容や修正理由を記入"></textarea></label><div class="toolbar"><button id="save-draft">修正を保存（承認しない）</button><button id="validate">照合し直す</button><button class="primary" id="approve">承認して登録</button></div></div><p id="registered" class="badge" hidden>登録済みです</p>
-</section><details><summary>元の抽出値・正規化・修正・承認履歴</summary><pre id="history"></pre></details></div></div></div>
-<section><h2>登録済み台帳</h2><div id="ledger" class="scroll"></div></section></main>
+<section class="review-summary" tabindex="-1" id="summary"><h2 id="summary-title">確認・照合の状態</h2><div id="workflow-states"></div><div id="issues"></div><div id="reconciliation" class="scroll" hidden></div></section><div class="split"><section class="pdf-panel"><details><summary>原本を表示</summary><p id="pdfnote" class="muted"></p><iframe class="pdf" title="原本請求書" id="pdf"></iframe><img id="source-image" alt="原本請求書" style="max-width:100%;height:auto" hidden></details></section>
+<div><section><h2 id="title">原本と転記内容の確認</h2><p class="muted">修正は保存ボタンで記録します。転記確認・発注照合・支払承認は別の工程です。</p><div id="fields" class="fields"></div>
+<section id="structure" hidden><h3>原本から抽出した明細構造</h3><p>空欄の抽出値は「—」で表示します。親子明細・情報行を含む請求書は確認待ちになります。</p><div id="structure-table" class="scroll"></div></section><h3>請求書の明細（編集可）</h3><div class="scroll"><table><thead><tr><th>行ID</th><th>品目名</th><th>数量</th><th>単価（税抜）</th><th>明細金額（税抜）</th></tr></thead><tbody id="lines"></tbody></table></div>
+<h3>発注台帳の明細（登録されている場合）</h3><p id="no-order" hidden>対応する発注台帳が未登録です。転記確認とCSV出力は可能ですが、発注照合済みにはなりません。</p><div id="order" class="scroll"></div>
+<div id="approval"><label id="gross-confirmation" hidden>原本の請求総額（税込）（税額は自動照合しません）<input id="confirmed-gross-total" inputmode="decimal" placeholder="原本の金額を小数点「.」で入力"></label><label>修正・照合の確認者<input id="actor" placeholder="確認者名"></label><label>確認・修正理由<textarea id="note" placeholder="原本を確認した内容や修正理由を記入"></textarea></label><div class="toolbar"><button id="save-draft">修正を保存（承認しない）</button><button id="validate">照合し直す</button><button class="primary" id="approve">照合を承認して登録</button></div></div><p id="registered" class="badge" hidden>照合承認済みです（支払承認ではありません）</p>
+<section id="transcription-panel"><h3>転記確認と出力</h3><p>原本と転記内容が一致することを確認します。支払承認や税務上の判断は行いません。未記載の値を推測で埋める必要はありません。</p><div id="transcription-checks"></div><label>転記確認者<input id="transcription-actor"></label><label>確認理由<textarea id="transcription-note"></textarea></label><label><input type="checkbox" id="source-checked" style="width:auto"> 原本と保存済みの転記内容を比較しました</label><label><input type="checkbox" id="exceptions-checked" style="width:auto"> 未記載・値引き・階層明細・重複候補を確認し、残る制約を確認理由に記録しました</label><div class="toolbar"><button id="confirm-transcription">転記内容を確認済みにする</button><button id="export-transcription" disabled>確認済みCSVをダウンロード</button></div><p class="muted">編集後は修正を保存してから再確認してください。CSVには確認状態を含めます。Google Sheetsへの既存の照合承認済みデータ送信とは別操作です。</p></section></section><details><summary>元の抽出値・正規化・修正・承認履歴</summary><pre id="history"></pre></details></div></div></div>
+<section><h2>照合承認済み台帳</h2><div id="ledger" class="scroll"></div></section></main>
 <!-- REVIEW_CLIENT -->
 <script>
 const token="__TOKEN__", $=id=>document.getElementById(id);
-const labels={invoice_number:"請求書番号",issue_date:"発行日",supplier:"仕入先",currency:"通貨",po_number:"発注番号",gross_total:"税込合計"};
-const statusNames={registered:"登録済み",needs_review:"要確認",ready_for_approval:"承認待ち"};
-const reasons={purchase_order_unavailable:"発注台帳が未登録です。原本の確認はできますが、承認には対応する発注情報が必要です",unsupported_line_structure:"親子明細・情報行は現在の照合処理の対象外です。承認できません",gross_total_confirmation_required:"原本の税込合計を入力し、請求値と一致することを確認してください",invalid_object:"明細の形式が不正です",quantity_exceeds_available:"今回請求が承認可能な残数を超えています",nonpositive_quantity:"請求数量は正の値が必要です",legacy_approval_exists:"この発注には旧方式の承認済み請求があります",three_way_required:"この発注には受領照合が必要です",missing_or_invalid:"必須項目が未入力または形式不正",invalid_date:"日付形式不正",invalid_decimal:"数値形式不正",po_mismatch:"発注値と不一致",arithmetic_mismatch:"数量×単価と明細額が不一致",ambiguous_item_names:"同名品目があり対応を特定できません",item_set_mismatch:"品目の組み合わせが発注と異なります"};
+const labels={invoice_number:"請求書番号",issue_date:"発行日",supplier:"仕入先",currency:"通貨",po_number:"発注番号",gross_total:"請求総額（税込）"};
+const statusNames={registered:"照合承認済み",needs_review:"照合要確認",ready_for_approval:"照合承認待ち"};
+const reasons={purchase_order_unavailable:"発注台帳が未登録です。転記確認とCSV出力は可能です。発注照合には対応する発注情報が必要です",unsupported_line_structure:"親子明細・情報行は現在の照合処理の対象外です。承認できません",gross_total_confirmation_required:"原本の請求総額（税込）を入力し、請求値と一致することを確認してください",invalid_object:"明細の形式が不正です",quantity_exceeds_available:"今回請求が承認可能な残数を超えています",nonpositive_quantity:"請求数量は正の値が必要です",legacy_approval_exists:"この発注には旧方式の承認済み請求があります",three_way_required:"この発注には受領照合が必要です",missing_or_invalid:"必須項目が未入力または形式不正",invalid_date:"日付形式不正",invalid_decimal:"数値形式不正",po_mismatch:"発注値と不一致",arithmetic_mismatch:"数量×単価（税抜）と明細金額（税抜）が不一致",ambiguous_item_names:"同名品目があり対応を特定できません",item_set_mismatch:"品目の組み合わせが発注と異なります"};
 let current=null;
 function el(tag,text){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e}
 function message(text){$("message").textContent=text}
@@ -52,8 +52,8 @@ function issues(list){
   for(const i of list){
     let text=(labels[i.field]||i.field)+" — "+(reasons[i.reason]||i.reason);
     if(i.reason==="arithmetic_mismatch" && "expected" in i){
-      text+=" ／ 数量 "+i.quantity+" × 純単価 "+i.unit_price+" = "+i.expected;
-      text+=" ／ 入力明細額 "+i.actual+"（差額 "+i.difference+"）";
+      text+=" ／ 数量 "+i.quantity+" × 単価（税抜） "+i.unit_price+" = "+i.expected;
+      text+=" ／ 入力明細金額（税抜） "+i.actual+"（差額 "+i.difference+"）";
     }else if("expected" in i){
       text+=" ／ 発注 "+(i.expected??"未入力")+"・請求入力 "+(i.actual??"未入力");
     }else if(i.reason==="invalid_decimal" && "actual" in i){
@@ -68,15 +68,15 @@ function showStructure(){
   $("structure").hidden=!visible;
   $("structure-table").replaceChildren();
   if(visible)$("structure-table").append(table(
-    ["行ID","種別","親行ID","品目名","説明","原本の抽出単価"],
+    ["行ID","種別","親行ID","品目名","説明","原本の抽出単価（税抜）"],
     rows.map(row=>[row?.line_id,row?.line_type,row?.parent_line_id,row?.item,row?.description,row?.unit_price])));
 }
 function sourceLines(){return Array.isArray(current.current.lines)?current.current.lines:[]}
 function invoice(){const obj=structuredClone(current.current);for(const k of Object.keys(labels)){const v=$("f-"+k).value;obj[k]=v===""?null:v}obj.lines=[...$("lines").children].map(tr=>{const source=sourceLines()[Number(tr.dataset.index)];const line=source&&typeof source==="object"&&!Array.isArray(source)?structuredClone(source):{};for(const input of tr.querySelectorAll("input"))line[input.dataset.key]=input.value===""?null:input.value;return line});return obj}
 async function openReview(id){current=await api("/api/review/"+id);$("detail").hidden=false;$("title").textContent="請求書 "+current.current.invoice_number;$("fields").replaceChildren();for(const [k,label]of Object.entries(labels)){const box=el("label",label),input=el("input");input.id="f-"+k;input.value=current.current[k]??"";input.disabled=current.status==="registered";box.append(input);if(k in current.po)box.append(el("div","発注 "+current.po[k]));$("fields").append(box)}
-showStructure();
-$("lines").replaceChildren();sourceLines().forEach((line,index)=>{const tr=el("tr");tr.dataset.index=index;for(const k of ["line_id","item","quantity","unit_price","line_total"]){const td=el("td"),input=el("input");input.dataset.key=k;input.setAttribute("aria-label",`明細${index+1}の${({line_id:"行ID",item:"品目名",quantity:"数量",unit_price:"純単価",line_total:"税抜明細額"})[k]}`);input.value=line?.[k]??"";input.disabled=current.status==="registered";td.append(input);if(k==="unit_price"){input.placeholder="未記載（null）";const clear=el("button","未記載にする");clear.type="button";clear.setAttribute("aria-label",`明細${index+1}の単価を未記載にする`);clear.disabled=current.status==="registered";clear.onclick=()=>{input.value="";message("単価を未記載にしました。理由を入力して修正を保存してください。")};td.append(clear)}tr.append(td)}$("lines").append(tr)});
-$("order").replaceChildren(table(["品目名","数量","純単価","税抜明細額"],current.po.lines.map(l=>[l.item,l.quantity,l.unit_price,l.line_total])));
+showStructure();showTranscription();
+$("lines").replaceChildren();sourceLines().forEach((line,index)=>{const tr=el("tr");tr.dataset.index=index;for(const k of ["line_id","item","quantity","unit_price","line_total"]){const td=el("td"),input=el("input");input.dataset.key=k;input.setAttribute("aria-label",`明細${index+1}の${({line_id:"行ID",item:"品目名",quantity:"数量",unit_price:"単価（税抜）",line_total:"明細金額（税抜）"})[k]}`);input.value=line?.[k]??"";input.disabled=current.status==="registered";td.append(input);if(k==="unit_price"){input.placeholder="未記載（null）";const clear=el("button","未記載にする");clear.type="button";clear.setAttribute("aria-label",`明細${index+1}の単価（税抜）を未記載にする`);clear.disabled=current.status==="registered";clear.onclick=()=>{input.value="";message("単価（税抜）を未記載にしました。理由を入力して修正を保存してください。")};td.append(clear)}tr.append(td)}$("lines").append(tr)});
+$("no-order").hidden=current.po.matching!=="review_only";$("order").hidden=current.po.matching==="review_only";$("approve").disabled=current.po.matching==="review_only";$("order").replaceChildren(table(["品目名","数量","単価（税抜）","明細金額（税抜）"],current.po.lines.map(l=>[l.item,l.quantity,l.unit_price,l.line_total])));
 const sampleURL=window.invoiceReviewPDF?.(id);
 const sourceURL=sampleURL??(current.document_available?"/source/"+id:current.pdf_available?"/pdf/"+id:null);
 const isImage=!sampleURL && current.document_type?.startsWith("image/");
@@ -85,14 +85,47 @@ $("source-image").hidden=!sourceURL || !isImage;
 if(sourceURL && isImage)$("source-image").src=sourceURL;else $("source-image").removeAttribute("src");
 $("pdfnote").textContent=sampleURL?"公開用のサンプル請求書":sourceURL?(current.document_name??current.pdf_name):"原本が見つからないか、保存後に変更されています。";
 $("gross-confirmation").hidden=!current.requires_gross_confirmation;$("confirmed-gross-total").value="";$("approval").hidden=current.status==="registered";$("registered").hidden=current.status!=="registered";$("note").value="";$("history").textContent=JSON.stringify({raw:current.raw,normalization:current.normalization,events:current.events},null,2);issues(current.status==="registered"?[]:current.issues);reconciliation(current.reconciliation)}
-async function load(){const [rows,ledger,files]=await Promise.all([api("/api/reviews"),api("/api/ledger"),api("/api/files")]);$("queue").replaceChildren();for(const r of rows){const tr=el("tr");for(const v of [r.invoice.invoice_number,r.invoice.supplier,r.invoice.gross_total+" "+r.invoice.currency,statusNames[r.status]||r.status])tr.append(el("td",v));const td=el("td"),b=el("button","開く");b.onclick=async()=>{try{await openReview(r.id);$("summary").focus();$("summary").scrollIntoView({block:"start"})}catch(e){message(e.message)}};td.append(b);tr.append(td);$("queue").append(tr)}if(!rows.length)$("queue").append(el("tr","確認対象はまだありません。上から抽出結果を取り込んでください。"));
-for(const [id,values]of [["answer",files.answers],["po",files.pos]]){const selected=$(id).value;$(id).replaceChildren();for(const value of values){const o=el("option",value);o.value=value;$(id).append(o)}if(values.includes(selected))$(id).value=selected}
-$("ledger").replaceChildren(table(["請求書番号","仕入先","税込合計","登録日時"],ledger.map(r=>[r.invoice_number,r.supplier,r.invoice.gross_total+" "+r.invoice.currency,r.created])))}
+async function load(){const [rows,ledger,files]=await Promise.all([api("/api/reviews"),api("/api/ledger"),api("/api/files")]);$("queue").replaceChildren();for(const r of rows){const tr=el("tr");for(const v of [r.invoice.invoice_number,r.invoice.supplier,r.invoice.gross_total+" "+r.invoice.currency,(r.transcription?.status==="confirmed"?"転記確認済み":"転記未確認")+" ／ "+(r.transcription?.matching==="unavailable"?"発注照合未実施":(statusNames[r.status]||r.status))])tr.append(el("td",v));const td=el("td"),b=el("button","開く");b.onclick=async()=>{try{await openReview(r.id);$("summary").focus();$("summary").scrollIntoView({block:"start"})}catch(e){message(e.message)}};td.append(b);tr.append(td);$("queue").append(tr)}if(!rows.length)$("queue").append(el("tr","確認対象はまだありません。上から抽出結果を取り込んでください。"));
+for(const [id,values]of [["answer",files.answers],["po",files.pos]]){const selected=$(id).value;$(id).replaceChildren();if(id==="po"){const empty=el("option","発注台帳なし（転記確認のみ）");empty.value="";$(id).append(empty)}for(const value of values){const o=el("option",value);o.value=value;$(id).append(o)}if(values.includes(selected))$(id).value=selected}
+$("ledger").replaceChildren(table(["請求書番号","仕入先","請求総額（税込）","登録日時"],ledger.map(r=>[r.invoice_number,r.supplier,r.invoice.gross_total+" "+r.invoice.currency,r.created])))}
 $("ingest").onclick=async()=>{try{const r=await api("/api/ingest",{answer:$("answer").value,po:$("po").value,comma:$("comma").checked});await load();await openReview(r.id);message(r.reused?"取り込み済みの記録を表示しました。":"抽出結果を取り込みました。")}catch(e){message(e.message)}};
 $("validate").onclick=async()=>{try{const r=await api("/api/validate",{id:current.id,invoice:invoice()});issues(r.issues);reconciliation(r.reconciliation);message("編集値で照合しました。変更を残すには「修正を保存」を押してください。")}catch(e){message(e.message)}};
 $("fields").addEventListener("input",e=>{if(["f-gross_total","f-currency"].includes(e.target.id))$("confirmed-gross-total").value=""});
 $("save-draft").onclick=async()=>{const b=$("save-draft");b.disabled=true;try{const id=current.id;const r=await api("/api/save-draft",{id,invoice:invoice(),expected_current:current.current,actor:$("actor").value,note:$("note").value});await load();await openReview(id);message(r.unchanged?"変更はありません。":"修正と履歴を保存しました。承認・台帳登録は行っていません。")}catch(e){message(e.message)}finally{b.disabled=false}};
 $("approve").onclick=async()=>{const b=$("approve");b.disabled=true;try{const r=await api("/api/approve",{id:current.id,invoice:invoice(),actor:$("actor").value,note:$("note").value,confirmed_gross_total:$("confirmed-gross-total").value.trim()});if(r.status==="registered"){await load();await openReview(current.id);message(r.reused?"登録済みです。追加登録はありません。":"承認し、台帳に登録しました。")}else{if(r.issues)issues(r.issues);reconciliation(r.reconciliation);message(r.status==="duplicate_invoice"?"同じ仕入先・請求書番号がすでに登録されています。":"不一致が残っています。照合結果を確認してください。")}}catch(e){message(e.message)}finally{b.disabled=false}};
+
+function transcriptionCheck(text){const terms={"required for export": "出力に必要な項目です", "not recorded; verify against source": "未記載です。原本を確認してください", "use YYYY-MM-DD": "日付はYYYY-MM-DDで入力してください", "use a three-letter code or leave missing": "通貨は英字3文字、または未記載にしてください", "not recorded": "未記載です", "invalid decimal": "小数点を使った数値に直してください", "quantity × unit price differs from line amount; verify discounts, charges and price basis": "数量×単価（税抜）と明細金額（税抜）が異なります。値引き・加算・単価（税抜）の基準数量を原本で確認してください", "no line items recorded": "明細が記録されていません", "structured rows require manual verification; do not sum parent and child rows together": "階層明細は手動で確認してください。親行と子行を二重に合計しないでください", "possible duplicate review IDs": "重複候補の記録ID"};for(const [key,value] of Object.entries(terms))text=text.replace(key,value);return text}
+function showTranscription(){
+ const t=current.transcription;
+ $("workflow-states").replaceChildren(table(["工程","状態"],[
+ ["転記確認",t.status==="confirmed"?"確認済み":"未確認"],
+ ["発注照合",({unavailable:"未実施（発注台帳なし）",registered:"照合承認済み",matched:"一致（承認待ち）",issues:"不一致・要確認"})[t.matching]],
+ ["支払承認","未承認（このアプリの対象外）"]]));
+ $("transcription-checks").replaceChildren();
+ for(const text of [...t.errors,...t.warnings])$("transcription-checks").append(el("p",transcriptionCheck(text)));
+ $("source-checked").checked=false;$("exceptions-checked").checked=false;
+ $("transcription-note").value="";
+ $("export-transcription").disabled=t.status!=="confirmed";
+ $("confirm-transcription").disabled=t.status==="confirmed" || t.errors.length>0;
+}
+function markUnsaved(){
+ $("source-checked").checked=false;$("export-transcription").disabled=true;$("confirm-transcription").disabled=true;
+}
+$("fields").addEventListener("input",markUnsaved);$("lines").addEventListener("input",markUnsaved);
+$("lines").addEventListener("click",e=>{if(e.target.tagName==="BUTTON")markUnsaved()});
+$("confirm-transcription").onclick=async()=>{const b=$("confirm-transcription");b.disabled=true;try{
+ const id=current.id;
+ await api("/api/confirm-transcription",{id,invoice:invoice(),revision:current.transcription.revision,actor:$("transcription-actor").value,note:$("transcription-note").value,source_checked:$("source-checked").checked,exceptions_checked:$("exceptions-checked").checked});
+ await load();await openReview(id);message("転記内容を確認済みにしました。発注照合・支払承認の状態は変更していません。");
+ }catch(e){message(e.message);b.disabled=false}};
+$("export-transcription").onclick=async()=>{try{
+ if(JSON.stringify(invoice())!==JSON.stringify(current.current))throw Error("編集内容を保存して再確認してください。");
+ const data=await api("/api/export-transcription",{id:current.id,revision:current.transcription.revision});
+ const url=URL.createObjectURL(new Blob(["\ufeff",data.csv],{type:"text/csv;charset=utf-8"}));
+ const a=el("a");a.href=url;a.download=data.filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ message("確認済みCSVを出力しました。支払承認・Google Sheets送信は行っていません。");
+ }catch(e){message(e.message)}};
+
 /* REVIEW_BEFORE_LOAD */
 load().then(()=>{if(window.invoiceReviewRequest)message("")}).catch(e=>message(e.message));
 </script></html>

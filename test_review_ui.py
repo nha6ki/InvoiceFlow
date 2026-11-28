@@ -37,6 +37,26 @@ class UITests(unittest.TestCase):
         with _resource_closing(flow.connect(self.db)) as conn, conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM ledger").fetchone()[0],1)
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM events WHERE action='approve'").fetchone()[0],1)
+    def test_transcription_http_token_export_and_invalidation(self):
+        with self.assertRaises(HTTPError) as ctx:
+            self.post('/api/confirm-transcription', {}, False)
+        self.addCleanup(ctx.exception.close)
+        self.assertEqual(ctx.exception.code, 403)
+        with urlopen(self.url+'/api/review/1') as response:
+            detail=json.load(response)
+        body=dict(id=1, invoice=detail['current'], revision=detail['transcription']['revision'],
+                  actor='Tester', note='Source reviewed', source_checked=True, exceptions_checked=True)
+        result=self.post('/api/confirm-transcription', body)
+        self.assertEqual(result['status'],'confirmed')
+        exported=self.post('/api/export-transcription',dict(id=1,revision=result['revision']))
+        self.assertIn('not_approved',exported['csv'])
+        changed=copy.deepcopy(detail['current']);changed['gross_total']='12001'
+        self.post('/api/save-draft',dict(id=1,invoice=changed,expected_current=detail['current'],actor='Tester',note='Changed'))
+        with self.assertRaises(HTTPError) as ctx:
+            self.post('/api/export-transcription',dict(id=1,revision=result['revision']))
+        self.addCleanup(ctx.exception.close)
+        self.assertEqual(ctx.exception.code,400)
+
     @unittest.skipUnless(os.environ.get("RUN_BROWSER_TEST")=="1", "Set RUN_BROWSER_TEST=1 with installed Playwright Chromium")
     def test_browser_review(self):
         from playwright.sync_api import sync_playwright
