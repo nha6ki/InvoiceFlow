@@ -1,8 +1,8 @@
 <script>
 const sheetsPanel=el('section');
 sheetsPanel.hidden=true;
-sheetsPanel.innerHTML='<h2>Google Sheetsへの送信</h2><p class="muted">照合承認済みの台帳内容を送信します。転記確認のみの内容はCSVで出力してください。支払承認は行いません。同じ請求書は既存の行を更新します。</p><button id="sheets-send" class="primary">Google Sheetsへ送信</button><p id="sheets-result" role="status" aria-live="polite"></p><details><summary>この画面からの送信履歴（直近20件）</summary><div id="sheets-history" class="scroll"></div></details>';
-$('registered').after(sheetsPanel);
+sheetsPanel.innerHTML='<h2>Google Sheetsへの送信</h2><p class="muted">原本との確認が済んだ内容を送信します。修正後は再確認してください。同じ請求書は既存の行を更新します。</p><button id="sheets-send" class="primary">Google Sheetsへ送信</button><p id="sheets-result" role="status" aria-live="polite"></p><details><summary>この画面からの送信履歴（直近20件）</summary><div id="sheets-history" class="scroll"></div></details>';
+$('transcription-panel').after(sheetsPanel);
 let sheetsBusy=false;
 const deliveryNames={sending:'送信中',confirmed:'送信確認済み',unknown:'結果未確認'};
 function renderSheetsHistory(rows){
@@ -14,7 +14,7 @@ function renderSheetsHistory(rows){
 const originalOpenReview=openReview;
 openReview=async function(id){
   await originalOpenReview(id);
-  sheetsPanel.hidden=current.status!=='registered';
+  sheetsPanel.hidden=current.transcription?.status!=='confirmed';
   if(!sheetsPanel.hidden){
     $('sheets-result').textContent='送信履歴を読み込み中…';
     $('sheets-send').disabled=true;
@@ -23,7 +23,8 @@ openReview=async function(id){
   }
 };
 $('sheets-send').onclick=async()=>{
-  if(sheetsBusy||!current||current.status!=='registered')return;
+  if(sheetsBusy||!current||current.transcription?.status!=='confirmed')return;
+  if(JSON.stringify(invoice())!==JSON.stringify(current.current)){message('変更内容を先に確認してCSV出力してください。');return;}
   const id=current.id;
   sheetsBusy=true;$('sheets-send').disabled=true;
   $('sheets-result').textContent='送信中です。応答を待っています…';

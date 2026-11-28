@@ -1,13 +1,13 @@
 # Google Sheets delivery
 
-This describes the manually verified workflow. UI labels may differ between n8n versions. Credentials and an instance export are not shipped.
+Local delivery now requires confirmation of the current transcription, independent of PO approval. See [migration steps (Japanese)](SHEETS_CONFIRMED.ja.md). This describes the workflow configuration. UI labels may differ between n8n versions. Credentials and an instance export are not shipped.
 
 ## Sheet
 
 Create an `Invoices` sheet with these exact first-row headers:
 
 ```text
-record_key | invoice_number | issue_date | supplier | currency | gross_total | po_number | approved_by | approved_at
+record_key | invoice_number | issue_date | supplier | currency | gross_total | po_number | approved_by | approved_at | confirmed_by | confirmed_at | confirmation_note | snapshot_sha256 | payment_status
 ```
 
 Create each name in its own column; the pipes above are separators, not part of a cell.
@@ -37,6 +37,14 @@ Select your Google Sheets credential, spreadsheet, and `Invoices` tab. Use `reco
 | approved_by | `{{ $json.body.approved_by }}` |
 | approved_at | `{{ $json.body.approved_at }}` |
 
+| confirmed_by | `{{ $json.body.confirmed_by }}` |
+| confirmed_at | `{{ $json.body.confirmed_at }}` |
+| confirmation_note | `{{ $json.body.confirmation_note }}` |
+| snapshot_sha256 | `{{ $json.body.snapshot_sha256 }}` |
+| payment_status | `{{ $json.body.payment_status }}` |
+
+Use RAW value input to prevent text from being interpreted as formulas. In transcription mode approved_by and approved_at are blank; payment_status is not_approved.
+
 Publish/activate the workflow. The default sender URL is:
 
 ```text
@@ -53,12 +61,12 @@ Send from the review UI, then check the row in Sheets. The sender requires exact
 
 Repeat the same invoice sequentially: its row should be updated, not appended. Check both invoice numbers after adding the second example. If a request times out or the response is invalid, inspect n8n Executions and Sheets before retrying; delivery may already have occurred.
 
-CLI preview and explicit send (use the actual ledger ID):
+CLI preview and explicit send (use the actual review ID):
 
 ```bash
-.venv/bin/python review_flow.py --db review.sqlite ledger
+.venv/bin/python review_flow.py --db review.sqlite list
 .venv/bin/python send_to_sheets.py --db review.sqlite --id 1
 .venv/bin/python send_to_sheets.py --db review.sqlite --id 1 --send
 ```
 
-CLI deliveries do not appear in the UI delivery-history table. Approval timestamps come from the approval event, not the send time.
+CLI transcription deliveries appear in the UI history. Confirmation timestamps come from the confirmation event, not the send time. Edits require reconfirmation. The explicit --ledger-id option retains the legacy PO-approved delivery mode; it does not use the new transcription delivery log.

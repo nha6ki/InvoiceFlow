@@ -1,8 +1,12 @@
-"""Send approved ledger entries to an n8n Google Sheets upsert workflow."""
+"""Send confirmed invoice transcriptions to an n8n Google Sheets upsert workflow."""
 import argparse
+from contextlib import closing
+import transcription
+import review_flow as flow
 from decimal import Decimal, InvalidOperation
 import re
 import hashlib
+import math
 import json
 from pathlib import Path
 import sqlite3
@@ -56,6 +60,77 @@ def load_payloads(db, ledger_id=None):
         conn.close()
 
 
+CONFIRMED_FIELDS = (*FIELDS, 'confirmed_by', 'confirmed_at', 'confirmation_note',
+                    'snapshot_sha256', 'payment_status', 'approved_by', 'approved_at')
+
+
+def delivery_table(conn):
+    conn.execute("""CREATE TABLE IF NOT EXISTS transcription_deliveries (
+        id INTEGER PRIMARY KEY, review_id INTEGER NOT NULL, record_key TEXT NOT NULL,
+        started TEXT NOT NULL, finished TEXT, status TEXT NOT NULL,
+        message TEXT NOT NULL, payload TEXT NOT NULL)""")
+
+
+def confirmed_payload(conn, review_id):
+    row, invoice, revision, digest = transcription.snapshot(conn, review_id)
+    state = transcription.state(conn, review_id)
+    if state['status'] != 'confirmed' or state['errors']:
+        raise ValueError('原本との確認が済んだ最新の内容だけ送信できます。修正後は再確認してください。')
+    confirmation = state['confirmation']
+    previous = conn.execute('SELECT record_key FROM transcription_deliveries WHERE review_id=? ORDER BY id LIMIT 1',
+                            (review_id,)).fetchone()
+    if previous:
+        key = previous['record_key']
+    else:
+        # Preserve the key used by the existing n8n workflow for numbered invoices.
+        identity = ([invoice['supplier'], invoice['invoice_number']] if invoice.get('invoice_number')
+                    else ['unnumbered', json.loads(row['raw'])])
+        key = hashlib.sha256(json.dumps(identity, ensure_ascii=False, separators=(',', ':'),
+                                       sort_keys=True).encode()).hexdigest()
+    return {'record_key': key, **{field: invoice.get(field) or '' for field in FIELDS},
+            'confirmed_by': confirmation['actor'], 'confirmed_at': confirmation['created'],
+            'confirmation_note': confirmation['note'], 'snapshot_sha256': digest,
+            'payment_status': 'not_approved', 'approved_by': '', 'approved_at': ''}
+
+
+def load_confirmed_payload(db, review_id):
+    with closing(sqlite3.connect(Path(db).resolve().as_uri() + '?mode=rw', uri=True)) as conn:
+        conn.row_factory = sqlite3.Row
+        with conn:
+            conn.execute('BEGIN IMMEDIATE')
+            delivery_table(conn)
+            return confirmed_payload(conn, review_id)
+
+
+def deliver_confirmed(db, review_id, url, timeout):
+    # Keep a write transaction through delivery: concurrent edits and senders wait.
+    # Persist the attempt first so a process crash leaves a trace of uncertain delivery.
+    with closing(sqlite3.connect(Path(db).resolve().as_uri() + '?mode=rw', uri=True, timeout=1)) as conn:
+        conn.row_factory = sqlite3.Row
+        with conn:
+            conn.execute('BEGIN IMMEDIATE')
+            delivery_table(conn)
+            payload = confirmed_payload(conn, review_id)
+            attempt = conn.execute("""INSERT INTO transcription_deliveries
+                (review_id,record_key,started,status,message,payload) VALUES(?,?,?,?,?,?)""",
+                (review_id, payload['record_key'], flow.now(), 'unknown',
+                 '送信準備中。結果が残っていない場合はn8nとシートを確認してください。', flow.dump(payload))).lastrowid
+        with conn:
+            conn.execute('BEGIN IMMEDIATE')
+            # An edit may have occurred between the two transactions. Never send stale values.
+            if confirmed_payload(conn, review_id) != payload:
+                raise ValueError('内容が変更されました。再確認してから送信してください。')
+            try:
+                send(payload, url, timeout)
+                status, message = 'confirmed', 'n8nから請求書・確認情報の一致する応答を確認しました。'
+            except Exception as exc:
+                status = 'unknown'
+                message = '送信結果を確認できません。n8nとシートを確認してから再送してください。 ' + str(exc)[:1200]
+            conn.execute('UPDATE transcription_deliveries SET finished=?,status=?,message=? WHERE id=?',
+                         (flow.now(), status, message, attempt))
+        return {'status': status, 'message': message}
+
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -88,14 +163,14 @@ def send(payload, url, timeout):
     # Reject ambiguous responses containing more than one row for the key.
     matching = [item for item in items if isinstance(item, dict)
                 and item.get("record_key") == payload["record_key"]]
-    keys = (*FIELDS, "approved_by", "approved_at")
+    keys = CONFIRMED_FIELDS if "confirmed_by" in payload else (*FIELDS, "approved_by", "approved_at")
     if len(matching) == 1 and all(
         same_amount(matching[0].get(key), payload[key]) if key == "gross_total"
         else matching[0].get(key) == payload[key]
         for key in keys
     ):
         return json.loads(body)
-    raise ValueError('Response did not confirm all invoice and approval fields. '
+    raise ValueError('Response did not confirm all invoice and confirmation fields. '
                      'Set Webhook Respond to When Last Node Finishes and '
                      'Response Data to First Entry JSON or All Entries. '
                      'Check n8n Executions and Sheets before retrying.')
@@ -104,7 +179,9 @@ def send(payload, url, timeout):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--db', type=Path, default=Path('review.sqlite'))
-    parser.add_argument('--id', type=int, help='Ledger ID; omit to send all registered entries')
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument('--id', type=int, help='Review ID of a confirmed transcription')
+    group.add_argument('--ledger-id', type=int, help='Legacy PO-approved ledger ID (explicit compatibility mode)')
     parser.add_argument('--url', default=DEFAULT_URL)
     parser.add_argument('--timeout', type=float, default=60)
     parser.add_argument('--send', action='store_true', help='POST data; default is preview only')
@@ -113,15 +190,21 @@ def main():
         url = urllib.parse.urlsplit(args.url)
         if url.scheme not in ('http', 'https') or not url.hostname or url.username or url.password:
             raise ValueError('Expected an HTTP(S) webhook URL without embedded credentials')
-        if args.timeout <= 0:
+        if not math.isfinite(args.timeout) or args.timeout <= 0:
             raise ValueError('--timeout must be positive')
-        payloads = load_payloads(args.db, args.id)
+        payloads = ([load_confirmed_payload(args.db, args.id)] if args.id is not None
+                    else load_payloads(args.db, args.ledger_id))
         if not args.send:
             print(json.dumps(payloads, ensure_ascii=False, indent=2))
             print(f'Preview only: {len(payloads)} invoice(s); add --send to POST.', file=sys.stderr)
             return 0
         for payload in payloads:
-            send(payload, args.url, args.timeout)
+            if args.id is not None:
+                result = deliver_confirmed(args.db, args.id, args.url, args.timeout)
+                if result['status'] != 'confirmed':
+                    raise ValueError(result['message'])
+            else:
+                send(payload, args.url, args.timeout)
             print(f"Confirmed: {payload['invoice_number']} ({payload['record_key']})")
         print(f'Completed: {len(payloads)} invoice(s).')
         return 0
