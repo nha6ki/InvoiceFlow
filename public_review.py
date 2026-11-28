@@ -138,7 +138,7 @@ def public_html(browser=False):
         if browser else "サンプル以外の個人情報を入力しないでください。セッションは1時間操作がないと終了します。"
     )
     # Keep the IDs used by the original page script, with fixture ingestion disabled.
-    html = before + f'''<section><h2>原本を確認してCSV出力</h2><p>請求書を開き、原本と入力欄を比較します。誤りがあれば「修正を保存」、確認が終わったら「確認してCSV出力」を押してください。支払承認・送金は行いません。</p>
+    html = before + f'''<section><h2>原本を確認してCSV出力</h2><p>請求書を開き、原本と入力欄を比較します。誤りを直し、確認が終わったら「確認してCSV出力」を押してください。支払承認・送金は行いません。</p>
 <p class="muted">{session_help}</p>
 <div hidden><select id="answer"></select><select id="po"></select>
 <input id="comma" type="checkbox"><button id="ingest" disabled>取り込む</button></div></section>''' + after
@@ -146,7 +146,7 @@ def public_html(browser=False):
     if browser:
         html = html.replace("<!-- REVIEW_HEADER_LINK -->",
                             ' · <a style="color:inherit" href="../">プロジェクト紹介</a>')
-        html = html.replace("<!-- REVIEW_CLIENT -->", '<script src="./review-client.js?v=simple-review-1"></script>')
+        html = html.replace("<!-- REVIEW_CLIENT -->", '<script src="./review-client.js?v=single-action-1"></script>')
         script += '''window.invoiceReviewPDF=id=>"./sample-"+id+".pdf";
 message("照合エンジンを読み込んでいます。初回は少し時間がかかります。");'''
     else:

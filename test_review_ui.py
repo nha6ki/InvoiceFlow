@@ -66,20 +66,15 @@ class UITests(unittest.TestCase):
             page.goto(self.url);page.get_by_role("button",name="開く",exact=True).click()
             page.locator("#detail").wait_for(state="visible")
             unit=page.locator('#lines tr:first-child input[data-key="unit_price"]')
-            unit.fill("4")
+            unit.fill("40.00")
             page.locator("#actor").fill("tester")
             page.locator("#note").fill("Browser test correction")
-            page.locator("#save-draft").click()
-            page.wait_for_function("document.getElementById('history').textContent.includes('save_draft')")
-            unit.fill("40")
-            page.locator("#save-draft").click()
-            page.wait_for_function("!document.getElementById('confirm-transcription').disabled")
             page.locator("#source-checked").check()
             if page.locator("#exceptions-checked").is_visible():
                 page.locator("#exceptions-checked").check()
             with page.expect_download():
                 page.locator("#confirm-transcription").click()
-            self.assertEqual(page.locator("#approve, #validate, #ledger").count(),0)
+            self.assertEqual(page.locator("#approve, #validate, #ledger, #save-draft").count(),0)
             with _resource_closing(flow.connect(self.db)) as conn, conn:
                 self.assertEqual(conn.execute("SELECT COUNT(*) FROM ledger").fetchone()[0],0)
             page.screenshot(path="/tmp/invoice-review-ui.png",full_page=True)
