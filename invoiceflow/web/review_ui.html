@@ -17,7 +17,7 @@ input{width:100%}label{display:block;font-size:13px;color:#526963}select{max-wid
 <section class="review-summary" tabindex="-1" id="summary"><h2 id="summary-title">確認状態</h2><div id="workflow-states"></div></section><div class="split"><section class="pdf-panel"><p id="pdfnote" class="muted" hidden></p><iframe class="pdf" title="原本請求書" id="pdf"></iframe><img id="source-image" alt="原本請求書" style="max-width:100%;height:auto" hidden></section>
 <div><section><h2 id="title">原本と転記内容の確認</h2><p class="muted">原本と入力欄を比較し、誤りを直して「確認してCSV出力」を押してください。</p><div id="fields" class="fields"></div>
 <section id="structure" hidden><h3>原本から抽出した明細構造</h3><p>空欄の抽出値は「—」で表示します。</p><div id="structure-table" class="scroll"></div></section><h3>請求書の明細（編集可）</h3><div class="scroll"><table><thead><tr><th>行ID</th><th>品目名</th><th>数量</th><th>単価（税抜）</th><th>明細金額（税抜）</th></tr></thead><tbody id="lines"></tbody></table></div>
-<section id="transcription-panel"><h3>転記確認と出力</h3><p>原本と転記内容が一致することを確認します。支払承認や税務上の判断は行いません。未記載の値を推測で埋める必要はありません。</p><div id="transcription-checks"></div><label>確認者<input id="actor" autocomplete="name"></label><label>確認・修正メモ<textarea id="note" placeholder="確認した内容、修正理由、残る注意点"></textarea></label><label><input type="checkbox" id="source-checked" style="width:auto"> 原本と入力内容を比較しました</label><label><input type="checkbox" id="exceptions-checked" style="width:auto"> 表示された注意点を確認し、必要な内容をメモに記録しました</label><div class="toolbar"><button class="primary" id="confirm-transcription">確認してCSV出力</button></div><p class="muted">変更があれば修正履歴を保存し、確認を記録してCSVを出力します。</p></section></section><details><summary>元の抽出値・正規化・修正・承認履歴</summary><pre id="history"></pre></details></div></div></div>
+<section id="transcription-panel"><h3>転記確認と出力</h3><p>原本と転記内容が一致することを確認します。支払承認や税務上の判断は行いません。未記載の値を推測で埋める必要はありません。</p><div id="transcription-checks"></div><p id="saved-confirmation-note" class="muted" hidden>明細などを修正せずに出力すると、保存済みの確認者とメモが使われます。確認者とメモだけの変更は保存されません。</p><label>確認者<input id="actor" autocomplete="name"></label><label>確認・修正メモ<textarea id="note" placeholder="確認した内容、修正理由、残る注意点"></textarea></label><label><input type="checkbox" id="source-checked" style="width:auto"> 原本と入力内容を比較しました</label><label><input type="checkbox" id="exceptions-checked" style="width:auto"> 表示された注意点を確認し、必要な内容をメモに記録しました</label><div class="toolbar"><button class="primary" id="confirm-transcription">確認してCSV出力</button></div><p class="muted">変更があれば修正履歴を保存し、確認を記録してCSVを出力します。</p></section></section><details><summary>元の抽出値・正規化・修正・承認履歴</summary><pre id="history"></pre></details></div></div></div>
 <!-- REVIEW_FOOTER --></main>
 <script src="./review_source.js?v=shared-1"></script>
 <!-- REVIEW_CLIENT -->
@@ -60,9 +60,27 @@ for(const [id,values]of [["answer",files.answers],["po",files.pos]]){const selec
 }
 $("ingest").onclick=async()=>{try{const r=await api("/api/ingest",{answer:$("answer").value,po:$("po").value,comma:$("comma").checked});await load();await openReview(r.id);message(r.reused?"取り込み済みの記録を表示しました。":"抽出結果を取り込みました。")}catch(e){message(e.message)}};
 
-function transcriptionCheck(text){const terms={"required for export": "出力に必要な項目です", "not recorded; verify against source": "未記載です。原本を確認してください", "use YYYY-MM-DD": "日付はYYYY-MM-DDで入力してください", "use a three-letter code or leave missing": "通貨は英字3文字、または未記載にしてください", "not recorded": "未記載です", "invalid decimal": "小数点を使った数値に直してください", "quantity × unit price differs from line amount; verify discounts, charges and price basis": "数量×単価（税抜）と明細金額（税抜）が異なります。値引き・加算・単価（税抜）の基準数量を原本で確認してください", "no line items recorded": "明細が記録されていません", "structured rows require manual verification; do not sum parent and child rows together": "階層明細は手動で確認してください。親行と子行を二重に合計しないでください", "possible duplicate review IDs": "重複候補の記録ID"};for(const [key,value] of Object.entries(terms))text=text.replace(key,value);return text}
+function transcriptionFieldLabel(key){
+ const line=/^line\[(\d+)\](?:\.(\w+))?$/.exec(key);
+ if(line){
+  const fields={quantity:"数量",unit_price:"単価（税抜）",line_total:"明細金額（税抜）"};
+  return "明細"+line[1]+(fields[line[2]]?"の"+fields[line[2]]:"");
+ }
+ if(key==="lines")return "請求書の明細";
+ return labels[key.replace(/^invoice\./,"")]??key;
+}
+function transcriptionCheck(text){const terms={"required for export": "出力に必要な項目です", "not recorded; verify against source": "未記載です。原本を確認してください", "use YYYY-MM-DD": "日付はYYYY-MM-DDで入力してください", "use a three-letter code or leave missing": "通貨は英字3文字、または未記載にしてください", "not recorded": "未記載です", "invalid decimal": "桁区切り（,）や通貨記号は入れずに数値を入力してください。", "quantity × unit price differs from line amount; verify discounts, charges and price basis": "数量×単価（税抜）と明細金額（税抜）が異なります。値引き・加算・単価（税抜）の基準数量を原本で確認してください", "no line items recorded": "明細が記録されていません", "structured rows require manual verification; do not sum parent and child rows together": "階層明細は手動で確認してください。親行と子行を二重に合計しないでください", "possible duplicate review IDs": "重複候補の記録ID"}; const detail=/^([^:]+): (.+)$/.exec(text);
+ if(detail && Object.hasOwn(terms,detail[2])){
+  const label=transcriptionFieldLabel(detail[1]);
+  const example=detail[1]==="invoice.gross_total" && detail[2]==="invalid decimal" ? " 例：2640000" : "";
+  return label+"："+terms[detail[2]]+example;
+ }
+ for(const [key,value] of Object.entries(terms))text=text.replace(key,value);
+ return text;
+}
 function showTranscription(){
  const t=current.transcription;
+ $("saved-confirmation-note").hidden=t?.status!=="confirmed";
  if(!t){
   $("workflow-states").replaceChildren();
   $("transcription-checks").replaceChildren(el("p","確認データを読み込めません。ページを再読み込みしてください。原本は確認できます。"));
@@ -86,6 +104,7 @@ $("confirm-transcription").onclick=async()=>{const b=$("confirm-transcription");
  const id=current.id, edited=invoice(), actor=$("actor").value.trim(), note=$("note").value.trim();
  const checked=$("source-checked").checked, exceptions=$("exceptions-checked").checked;
  const changed=JSON.stringify(edited)!==JSON.stringify(current.current);
+ const unchangedConfirmed=current.transcription.status==="confirmed";
  if(changed || current.transcription.status!=="confirmed"){
   if(!checked)throw Error("原本と入力内容を比較してチェックを入れてください。");
   if(!actor || !note)throw Error("確認者とメモを入力してください。");
@@ -99,15 +118,16 @@ $("confirm-transcription").onclick=async()=>{const b=$("confirm-transcription");
   }
   await api("/api/confirm-transcription",{id,invoice:current.current,revision:current.transcription.revision,actor,note,source_checked:checked,exceptions_checked:exceptions});
  }
- await load();await openReview(id);await downloadCSV();
+ const reused=!changed && unchangedConfirmed;
+ await load();await openReview(id);await downloadCSV(reused,Boolean(actor || note));
  }catch(e){message(e.message)}finally{b.disabled=!current?.transcription}};
 
-async function downloadCSV(){try{
+async function downloadCSV(reused,metadataEntered){try{
  if(JSON.stringify(invoice())!==JSON.stringify(current.current))throw Error("編集内容を保存して再確認してください。");
  const data=await api("/api/export-transcription",{id:current.id,revision:current.transcription.revision});
  const url=URL.createObjectURL(new Blob(["\ufeff",data.csv],{type:"text/csv;charset=utf-8"}));
  const a=el("a");a.href=url;a.download=data.filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
- message("確認済みCSVを出力しました。支払承認・Google Sheets送信は行っていません。");
+ message(reused ? (metadataEntered ? "保存済みの確認内容でCSVを再出力しました。入力した確認者・メモの変更は保存されていません。" : "保存済みの確認内容でCSVを再出力しました。") : "確認済みCSVを出力しました。支払承認・Google Sheets送信は行っていません。");
  }catch(e){message(e.message)}};
 
 /* REVIEW_BEFORE_LOAD */
